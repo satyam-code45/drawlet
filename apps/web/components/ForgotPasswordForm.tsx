@@ -8,8 +8,7 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import AuthCard from "./AuthCard";
 
-// Asks for a reset link by email. The server never returns the token; it only
-// goes to the inbox, so knowing someone's address is not enough to reset it.
+// the token only goes to the inbox, the server never returns it
 export default function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState("");

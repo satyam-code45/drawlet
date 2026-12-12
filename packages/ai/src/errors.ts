@@ -12,8 +12,7 @@ export class AIError extends Error {
   }
 }
 
-// instanceof is unreliable here: the package can be loaded more than once and
-// Prisma re-throws across a transaction boundary. Check the shape instead.
+// instanceof is unreliable (package loaded twice, prisma rethrows), check the shape
 export function isAIError(err: unknown): err is AIError {
   return Boolean(err) && (err as AIError).name === "AIError" && typeof (err as AIError).kind === "string";
 }
@@ -23,8 +22,7 @@ const BY_STATUS: Record<number, AIErrorKind> = {
   500: "overloaded", 502: "overloaded", 503: "overloaded", 504: "overloaded",
 };
 
-// Retry decisions key off our own taxonomy, never vendor status codes, so the
-// logic stays testable and survives a provider swap.
+// retries key off our own error types, not vendor status codes
 export function classify(err: unknown): AIError {
   if (err instanceof AIError) return err;
 

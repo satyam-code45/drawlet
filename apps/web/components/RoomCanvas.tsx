@@ -15,8 +15,7 @@ interface OnlineUser {
   name: string;
 }
 
-// If the socket closes faster than this after opening, treat it as a real failure
-// (bad token, cold server rejecting the handshake, etc.) rather than a random blip.
+// closing faster than this after opening counts as a real failure, not a blip
 const QUICK_FAILURE_MS = 2000;
 const HEARTBEAT_MS = 4 * 60 * 1000;
 const MAX_QUICK_FAILURES = 6;
@@ -25,8 +24,7 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
   const router = useRouter();
   const [socket, setSocket]           = useState<WebSocket | null>(null);
   const [roomInfo, setRoomInfo]       = useState<RoomInfo | null>(null);
-  // Most joins finish in well under a second; only show the waiting card when
-  // one does not, so a fast join never flashes it.
+  // only show the waiting card when a join is slow, so fast joins never flash it
   const [slowJoin, setSlowJoin]       = useState(false);
   useEffect(() => {
     if (socket) { setSlowJoin(false); return; }
@@ -34,7 +32,6 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
     return () => clearTimeout(t);
   }, [socket]);
   const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
-  // Before connecting, the server has to hand out a pass for this room.
   const [gate, setGate] = useState<"checking" | "ok" | "password" | "missing">("checking");
   const [roomPassword, setRoomPassword] = useState("");
   const [passwordError, setPasswordError] = useState("");
@@ -64,8 +61,7 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
   useEffect(() => {
     if (!localStorage.getItem("token")) { router.push("/sign-in"); return; }
     setGate("checking");
-    // A room code in the URL instead of its number would open a canvas whose
-    // drawings save nowhere; look the number up and swap the URL instead.
+    // a room code in the url would open a canvas that saves nowhere, so swap in the id
     if (!/^[1-9]\d*$/.test(roomId)) {
       axios.get(`${API_URL}/join/${encodeURIComponent(roomId)}`)
         .then((res) => (res.data.room ? router.replace(`/canvas/${res.data.room.id}`) : setGate("missing")))
@@ -76,12 +72,7 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomId]);
 
-  // Connect straight to the WebSocket with retry/backoff — deliberately NOT gated
-  // behind a separate /health polling fetch. Brave Shields (and some ad-blockers)
-  // silently block a repeating fetch to the same third-party URL as a tracking-beacon
-  // pattern, which left Brave users stuck forever waiting on a check that could never
-  // pass, even though the real WebSocket connection would have worked fine. The
-  // WebSocket itself is what actually matters, so we just retry that directly.
+  // connect straight to the socket with backoff; a /health poll gets blocked by some ad blockers
   const [connectGen, setConnectGen] = useState(0);
   const [hasFailedOnce, setHasFailedOnce] = useState(false);
   const [gaveUp, setGaveUp]         = useState(false);
@@ -102,7 +93,7 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
     const presenceHandler = (event: MessageEvent) => {
       const msg = JSON.parse(event.data);
       if (msg.type === "presence") setOnlineUsers(msg.users ?? []);
-      // The pass was refused (expired, or the room's password changed): ask again.
+      // pass refused (expired, or the password changed), ask again
       if (msg.type === "join_denied") {
         intentionalClose = true;
         ws.close();
@@ -120,11 +111,7 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
       ws.send(JSON.stringify({ type: "join_room", roomId, name: userName, roomToken: localStorage.getItem(roomPassKey(roomId)) }));
     };
 
-    // Render's free tier puts the server to sleep after 15 minutes without an
-    // inbound request or WebSocket message, and a quiet room sends neither:
-    // everyone in it would drop to "Connecting". A small message every few
-    // minutes keeps it awake while anyone has a room open, and keeps proxies
-    // from closing the idle connection.
+    // keep-alive so free-tier hosting doesn't sleep and proxies don't drop idle sockets
     const heartbeat = setInterval(() => {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
     }, HEARTBEAT_MS);
@@ -135,7 +122,7 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
 
       const closedQuickly = openedAt === 0 || Date.now() - openedAt < QUICK_FAILURE_MS;
       if (!closedQuickly) {
-        // Was connected for a while, then dropped — a normal blip, reconnect right away.
+        // was connected for a while, so reconnect right away
         failureStreakRef.current = 0;
         setConnectGen((g) => g + 1);
         return;

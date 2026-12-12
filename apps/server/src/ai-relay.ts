@@ -6,8 +6,7 @@ const FLUSH_MS = 50;
 const FLUSH_CHARS = 200;
 const HISTORY_TURNS = 12;
 
-// One in-flight call per room: a second @ai queues behind the first rather than
-// two streams writing into the same visual space.
+// one in-flight call per room, a second @ai queues behind the first
 const busy = new Set<string>();
 
 type Emit = (payload: string) => void;
@@ -36,7 +35,7 @@ export async function runAI(opts: {
   let pending = "";
   let timer: NodeJS.Timeout | undefined;
 
-  // Per-token frames to every member is N x tokens; batch into flushes instead.
+  // batch tokens into flushes instead of one frame per token per member
   const flush = () => {
     if (!pending) return;
     opts.emit(JSON.stringify({ type: "ai_stream_delta", roomId: opts.roomId, correlationId, text: pending }));
@@ -44,8 +43,7 @@ export async function runAI(opts: {
   };
 
   try {
-    // Chat pays the same way every other AI call does: the asker's key, their
-    // quota, their rate limit. Without this it silently billed the platform key.
+    // chat bills the asker's key and quota like every other ai call
     const resolved = await whoPays(opts.userId);
     const history = await recentTurns(opts.roomId);
     const user = [
@@ -77,7 +75,7 @@ export async function runAI(opts: {
       }),
     ]);
 
-    // Clients replace with this rather than appending, so a dropped delta heals.
+    // clients replace rather than append, so a dropped delta heals
     opts.emit(JSON.stringify({
       type: "ai_stream_end", roomId: opts.roomId, correlationId,
       id: row.id, text: full, createdAt: row.createdAt,
@@ -106,8 +104,7 @@ async function recentTurns(roomId: number) {
     .join("\n");
 }
 
-// Mirrors the HTTP path in lib/ai-call.ts: an advisory lock makes the limit
-// check and the reservation atomic, so a burst cannot slip past.
+// advisory lock makes the limit check and reservation atomic, same as lib/ai-call.ts
 const PER_MINUTE = Number(process.env.AI_CALLS_PER_MINUTE ?? 6);
 
 async function whoPays(userId: string) {

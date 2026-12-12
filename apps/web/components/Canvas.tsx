@@ -114,8 +114,7 @@ const EMPTY_SELECTION: SelectionInfo = { count: 0, hasFillable: false, hasStroka
 
 const HEX_RE = /^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/;
 
-// A typed hex code, so picking a precise color doesn't always require opening
-// the browser's native (visually jarring, out-of-theme) color picker dialog.
+// typed hex input so precise colours don't need the native picker
 function HexColorInput({ value, onCommit }: { value: string; onCommit: (hex: string) => void }) {
   const [text, setText] = useState(value.replace(/^#/, ""));
   useEffect(() => setText(value.replace(/^#/, "")), [value]);
@@ -123,7 +122,7 @@ function HexColorInput({ value, onCommit }: { value: string; onCommit: (hex: str
   const commit = () => {
     const trimmed = text.trim();
     if (HEX_RE.test(trimmed)) onCommit(`#${trimmed}`);
-    else setText(value.replace(/^#/, "")); // invalid — revert
+    else setText(value.replace(/^#/, "")); // invalid, revert
   };
 
   return (
@@ -163,35 +162,30 @@ export default function Canvas({
   const presenceRef                     = useRef<HTMLDivElement>(null);
   const textareaRef                     = useRef<HTMLTextAreaElement>(null);
 
-  // Text input overlay
   const [textInput, setTextInput] = useState<{
     sx: number; sy: number; cx: number; cy: number;
   } | null>(null);
   const [textValue, setTextValue] = useState("");
 
-  // Style: stroke/fill/text color + stroke width + font size (null = follow theme default)
+  // null = follow theme default
   const [color, setColor]             = useState<string | null>(null);
   const [fillColor, setFillColor]     = useState<string | null>(null);
   const [strokeWidth, setStrokeWidth] = useState(2);
   const [fontSize, setFontSize]       = useState(20);
 
-  // Board-level background, shown alongside the shape style controls
   const [canvasColor, setCanvasColor]     = useState<string | null>(null);
 
-  // Image / video insert via Cloudinary
   const imageInputRef             = useRef<HTMLInputElement>(null);
   const videoInputRef             = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState<"image" | "video" | null>(null);
   const [uploadError, setUploadError] = useState("");
   const [videoModal, setVideoModal]   = useState<{ url: string } | null>(null);
 
-  // Selection (select tool): move/resize existing shapes, multi-select
   const [selection, setSelection] = useState<SelectionInfo>(EMPTY_SELECTION);
   const [sidebar, setSidebar]     = useState(false);
   const [aiBusyBy, setAiBusyBy]   = useState<string | null>(null);
   const [preview, setPreview] = useState<PreviewInfo>(null);
 
-  // ── Bootstrap game ──────────────────────────────────────────────────────
   useEffect(() => {
     if (!canvasRef.current) return;
     const canvas = canvasRef.current;
@@ -205,19 +199,15 @@ export default function Canvas({
     );
     gameRef.current = game;
     game.onAIActivity = setAiBusyBy;
-    // Anything inserted should be immediately draggable.
     game.onInsert = () => setSelectedTool("select");
     game.onPreviewChange = setPreview;
 
-    // Observe the element rather than the window: the canvas is sized by CSS,
-    // and measuring the window instead let the backing buffer drift from the
-    // real box, which offset every click.
+    // observe the element, not the window, or the backing buffer drifts from the real box
     const observer = new ResizeObserver(() => game.resize());
     if (canvasRef.current) observer.observe(canvasRef.current);
     game.resize();
 
-    // Browser zoom changes devicePixelRatio without always firing a resize,
-    // which left the buffer at a stale DPR and rendered soft.
+    // browser zoom changes devicePixelRatio without always firing resize
     let dprQuery: MediaQueryList | null = null;
     const watchDpr = () => {
       dprQuery?.removeEventListener("change", watchDpr);
@@ -235,7 +225,6 @@ export default function Canvas({
     };
   }, [roomId, socket]);
 
-  // Sync tool/style into game
   useEffect(() => { gameRef.current?.setTool(selectedTool); }, [selectedTool]);
   useEffect(() => { gameRef.current?.setColor(color); }, [color]);
   useEffect(() => { gameRef.current?.setFillColor(fillColor); }, [fillColor]);
@@ -243,16 +232,12 @@ export default function Canvas({
   useEffect(() => { gameRef.current?.setFontSize(fontSize); }, [fontSize]);
   useEffect(() => { gameRef.current?.setCanvasColor(canvasColor); }, [canvasColor]);
 
-  // Theme change → redraw (so canvas background updates)
   useEffect(() => {
     const observer = new MutationObserver(() => gameRef.current?.clearCanvas());
     observer.observe(document.documentElement, { attributeFilter: ["class"] });
     return () => observer.disconnect();
   }, []);
 
-  // ── Text commit / dismiss ────────────────────────────────────────────────
-  // commit=true saves non-empty text; either way the overlay closes. Used by Enter,
-  // blur, Escape, and switching tools — a stray empty box should never linger on screen.
   const closeTextInput = useCallback((commit: boolean) => {
     const game = gameRef.current;
     if (commit && textInput && textValue.trim() && game) {
@@ -272,17 +257,14 @@ export default function Canvas({
   const closeTextInputRef = useRef(closeTextInput);
   closeTextInputRef.current = closeTextInput;
 
-  // Switching tools (including via a toolbar click) always dismisses any pending text box.
   useEffect(() => {
     if (selectedTool !== "text") closeTextInputRef.current(true);
   }, [selectedTool]);
 
-  // ── Keyboard shortcuts ──────────────────────────────────────────────────
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (textInput) return;
-      // Single-letter shortcuts must not fire while typing in a panel: "r" was
-      // switching to the rectangle tool mid-prompt.
+      // single-letter shortcuts must not fire while typing in a panel
       const el = e.target as HTMLElement | null;
       if (el?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el?.tagName ?? "")) return;
       const game = gameRef.current;
@@ -314,8 +296,7 @@ export default function Canvas({
         return;
       }
       if (e.key === "Escape") {
-        // On any drawing tool, Escape backs out to Select (matches "Esc = pointer mode").
-        // Already on Select — Escape just clears whatever's selected.
+        // escape backs out to select; on select it clears the selection
         if (selectedTool !== "select") setSelectedTool("select");
         else game?.clearSelection();
         return;
@@ -338,15 +319,12 @@ export default function Canvas({
     return () => window.removeEventListener("keydown", handler);
   }, [textInput, selectedTool]);
 
-  // ── Focus textarea when it appears ─────────────────────────────────────
   useEffect(() => {
     if (textInput) {
-      // rAF ensures the element is in the DOM before we call focus
       requestAnimationFrame(() => textareaRef.current?.focus());
     }
   }, [textInput]);
 
-  // ── Presence dropdown: close on outside click ───────────────────────────
   useEffect(() => {
     if (!presenceOpen) return;
     const handler = (e: MouseEvent) => {
@@ -359,7 +337,6 @@ export default function Canvas({
   }, [presenceOpen]);
 
 
-  // ── Image / video insert (Cloudinary) ───────────────────────────────────
   const handleImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -413,7 +390,6 @@ export default function Canvas({
     }
   };
 
-  // ── Share code ──────────────────────────────────────────────────────────
   const copyCode = async () => {
     if (!roomInfo?.slug) return;
     await navigator.clipboard.writeText(roomInfo.slug);
@@ -421,23 +397,18 @@ export default function Canvas({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // ── Contextual style panel visibility (which sections make sense right now) ──
   const isSelecting     = selectedTool === "select" && selection.count > 0;
   const showStylePanel  = SHAPE_TOOLS.includes(selectedTool) || isSelecting;
   const showFill        = FILL_TOOLS.includes(selectedTool) || (isSelecting && selection.hasFillable);
   const showStrokeWidth = STROKE_WIDTH_TOOLS.includes(selectedTool) || (isSelecting && selection.hasStrokable);
   const showFontSize    = selectedTool === "text" || (isSelecting && selection.hasText);
 
-  // ── Render ──────────────────────────────────────────────────────────────
   return (
     <div data-app-shell className="relative h-[100dvh] w-screen overflow-hidden overscroll-none">
-      {/* Canvas fills entire screen */}
       <canvas ref={canvasRef} className="absolute inset-0 touch-none" />
 
-      {/* ── Top-left: logo + room info ── */}
       <div className="absolute left-4 top-4 z-20">
         <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-background/90 p-1.5 shadow-sm backdrop-blur-md">
-          {/* Logo, links back to the dashboard */}
           <Link
             href="/dashboard"
             title="Back to Dashboard"
@@ -473,11 +444,9 @@ export default function Canvas({
         </div>
       </div>
 
-      {/* Left: style panel */}
       {showStylePanel && (
         <div className="absolute left-4 top-[8.5rem] z-20 max-h-[calc(100dvh-10rem)] w-52 overflow-y-auto rounded-xl border border-border/60 bg-background/90 p-3 shadow-lg backdrop-blur-md duration-150 animate-in fade-in slide-in-from-top-1">
-          {/* Board-level, so it lives with the other style controls rather than
-              in the tool strip, where a scroll container clipped its popover. */}
+          {/* lives here, not in the tool strip, where a scroll container clipped its popover */}
           <div className="mb-3 border-b border-border/40 pb-3">
             <>
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -521,7 +490,6 @@ export default function Canvas({
             </>
           </div>
 
-          {/* Stroke color */}
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Stroke</p>
           <div className="grid grid-cols-8 gap-1.5">
             {DRAW_COLOR_SWATCHES.map((c) => (
@@ -557,7 +525,6 @@ export default function Canvas({
             Auto (theme)
           </button>
 
-          {/* Fill (background) — only for closed shapes */}
           {showFill && (
             <>
               <div className="my-3 h-px bg-border/40" />
@@ -602,7 +569,6 @@ export default function Canvas({
             </>
           )}
 
-          {/* Stroke width */}
           {showStrokeWidth && (
             <>
               <div className="my-3 h-px bg-border/40" />
@@ -630,7 +596,6 @@ export default function Canvas({
             </>
           )}
 
-          {/* Font size — only for text */}
           {showFontSize && (
             <>
               <div className="my-3 h-px bg-border/40" />
@@ -657,10 +622,7 @@ export default function Canvas({
         </div>
       )}
 
-      {/* ── Center: tool palette ──
-          Sits on the top edge whenever the visible canvas leaves room beside the
-          room card and the presence pill: from xl with the assistant closed,
-          from 2xl with it open (it takes 400px). Below that it drops under them. */}
+      {/* sits on the top edge when there's room beside the room card, else drops below */}
       <div
         className={`absolute left-1/2 top-[4.25rem] z-20 -translate-x-1/2 transition-[left] duration-200 ${sidebar ? "2xl:top-4" : "xl:top-4"}`}
         style={{ left: sidebar ? "calc(50% - 190px)" : undefined }}
@@ -682,7 +644,6 @@ export default function Canvas({
                   ].join(" ")}
                 >
                   {tool.icon}
-                  {/* Tooltip */}
                   <span className="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-border/60 bg-background/95 px-2 py-1 text-[11px] text-foreground shadow-md opacity-0 transition-opacity group-hover:opacity-100 backdrop-blur-sm">
                     {tool.label}
                     <kbd className="ml-1.5 font-mono text-muted-foreground">{tool.shortcut}</kbd>
@@ -693,7 +654,6 @@ export default function Canvas({
           ))}
 
 
-          {/* Insert: image / video (uploaded to Cloudinary) */}
           <div className="mx-1 h-6 w-px bg-border/60" />
           <button
             onClick={() => imageInputRef.current?.click()}
@@ -718,7 +678,6 @@ export default function Canvas({
             </span>
           </button>
 
-          {/* Undo */}
           <div className="mx-1 h-6 w-px bg-border/60" />
           <button
             onClick={() => gameRef.current?.undo()}
@@ -743,24 +702,20 @@ export default function Canvas({
         </div>
       </div>
 
-      {/* Hidden file inputs for Cloudinary uploads */}
       <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageFile} />
       <input ref={videoInputRef} type="file" accept="video/*" className="hidden" onChange={handleVideoFile} />
 
-      {/* ── Top-right: presence + theme ── */}
       <div
         className={`absolute top-4 z-20 flex items-center gap-2 transition-[right] duration-200 ${
           sidebar ? "right-4 lg:right-[calc(400px+1rem)]" : "right-4"
         }`}
       >
-        {/* Online users — clickable dropdown */}
         {onlineUsers.length > 0 && (
           <div ref={presenceRef} className="relative">
             <button
               onClick={() => setPresenceOpen((v) => !v)}
               className="flex items-center gap-2 rounded-xl border border-border/60 bg-background/80 px-3 py-1.5 shadow-sm backdrop-blur-md hover:bg-background/95 transition-colors"
             >
-              {/* Stacked avatars */}
               <div className="flex -space-x-2">
                 {onlineUsers.slice(0, 4).map((user) => (
                   <div
@@ -780,7 +735,6 @@ export default function Canvas({
               <span className="hidden text-xs font-medium text-muted-foreground sm:inline">
                 {onlineUsers.length === 1 ? "1 online" : `${onlineUsers.length} online`}
               </span>
-              {/* Chevron */}
               <svg
                 className={`size-3 text-muted-foreground transition-transform ${presenceOpen ? "rotate-180" : ""}`}
                 viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
@@ -789,7 +743,6 @@ export default function Canvas({
               </svg>
             </button>
 
-            {/* Dropdown */}
             {presenceOpen && (
               <div className="absolute right-0 top-full mt-2 w-56 rounded-xl border border-border/60 bg-background/95 shadow-xl backdrop-blur-md overflow-hidden">
                 <div className="border-b border-border/40 px-3 py-2">
@@ -821,15 +774,12 @@ export default function Canvas({
           </div>
         )}
 
-        {/* Theme toggle */}
         <div className="rounded-xl border border-border/60 bg-background/80 shadow-sm backdrop-blur-md">
-          {/* Explicit theme toggle wins over a manually-picked canvas background —
-              switch back to "Auto" so the whiteboard always matches light/dark mode. */}
+          {/* an explicit theme toggle resets the canvas background to auto */}
           <ThemeToggle onToggle={() => setCanvasColor(null)} />
         </div>
       </div>
 
-      {/* ── Bottom-left: zoom ── */}
       <div className="absolute bottom-4 left-4 z-20 flex items-center gap-0.5 rounded-xl border border-border/60 bg-background/90 p-1 shadow-lg backdrop-blur-md">
         <p className="ml-1.5 mr-1 hidden text-[11px] text-muted-foreground xl:block">
           <kbd className="font-mono">Ctrl+scroll</kbd> zoom · <kbd className="font-mono">H</kbd> pan
@@ -867,7 +817,6 @@ export default function Canvas({
         </button>
       </div>
 
-      {/* ── Selection status (select tool) ── */}
       {selection.count > 0 && (
         <div
           className="absolute bottom-[4.25rem] left-1/2 z-20 flex max-w-[min(38rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-2 rounded-xl border border-border/60 bg-background/90 px-3 py-2 shadow-lg backdrop-blur-md transition-[left] duration-200"
@@ -903,7 +852,6 @@ export default function Canvas({
         </div>
       )}
 
-      {/* ── Text input overlay ── */}
       {textInput && (
         <textarea
           ref={textareaRef}
@@ -924,7 +872,6 @@ export default function Canvas({
         />
       )}
 
-      {/* ── Upload error toast ── */}
       {uploadError && (
         <div className="absolute bottom-20 left-1/2 z-30 -translate-x-1/2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive shadow-lg backdrop-blur-md">
           {uploadError}
@@ -935,12 +882,10 @@ export default function Canvas({
       )}
 
       {preview && (() => {
-        // Pinned under the proposal like the landing page card; flips above it
-        // near the bottom edge and stays inside the window while panning.
+        // pinned under the proposal, flips above near the bottom edge
         const W = 300, H = 132, gap = 12;
-        // The canvas, not the window: the assistant panel takes the right side.
+        // the canvas, not the window, since the assistant panel takes the right side
         const cw = canvasRef.current?.clientWidth ?? 1280;
-        // The open assistant panel covers the right 400px on wide screens.
         const vw = sidebar && cw >= 1024 ? cw - 400 : cw;
         const vh = canvasRef.current?.clientHeight ?? 800;
         const below = preview.box.y + preview.box.height + gap;
@@ -1029,7 +974,6 @@ export default function Canvas({
         onClose={() => setSidebar(false)}
       />
 
-      {/* ── Video playback modal ── */}
       {videoModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm"

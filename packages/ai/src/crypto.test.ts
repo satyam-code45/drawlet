@@ -12,7 +12,7 @@ test("a sealed key round-trips exactly", () => {
   assert.equal(open(seal(key)), key);
 });
 
-// Load-bearing: nonce reuse under GCM is a total break, not a small one.
+// nonce reuse under gcm is a total break
 test("every seal uses a fresh iv and produces distinct ciphertext", () => {
   const ivs = new Set<string>();
   const texts = new Set<string>();

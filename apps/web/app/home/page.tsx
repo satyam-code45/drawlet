@@ -1,3 +1,2 @@
-// The landing page at a URL that never redirects, so a signed-in user can
-// still read it: the dashboard's Home link points here.
+// landing page at a url that never redirects, for signed-in users
 export { default } from "../page";

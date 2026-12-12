@@ -12,8 +12,7 @@ export const CreateUserSchema = z.object({
     .max(100, { message: "Name is too long!" }),
 });
 
-// No minimum here: older rules allowed shorter passwords, and refusing them
-// before checking locked those people out of their own accounts.
+// no minimum here, older accounts may have shorter passwords
 export const SignInSchema = z.object({
   email: z.email(),
   password: z.string().min(1).max(200),

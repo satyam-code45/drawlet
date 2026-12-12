@@ -25,7 +25,7 @@ export function parseRoomId(raw: unknown): number | null {
 
 export const hashRoomPassword = (pw: string) => bcrypt.hash(pw, 10);
 
-// Old rooms stored the password in plain text, so both forms are accepted.
+// old rooms stored plain-text passwords, so both forms are accepted
 export async function roomPasswordOk(stored: string, given: string): Promise<boolean> {
   if (stored.startsWith("$2")) return bcrypt.compare(given, stored);
   const a = Buffer.from(stored), b = Buffer.from(given);
@@ -36,7 +36,7 @@ type Room = NonNullable<Awaited<ReturnType<typeof prismaClient.room.findUnique>>
 
 export type Denied = { status: number; body: { message: string; needsPassword?: boolean } };
 
-// Allowed: the owner, anyone signed in for an open room, or a holder of a room pass.
+// owner, anyone signed in for an open room, or a room pass holder
 export async function roomAccess(req: HasHeaders, rawRoomId: unknown): Promise<{ userId: string; room: Room } | Denied> {
   const userId = await getUserId(req);
   if (!userId) return { status: 401, body: { message: "Unauthorized" } };
@@ -50,7 +50,7 @@ export async function roomAccess(req: HasHeaders, rawRoomId: unknown): Promise<{
   return { userId, room };
 }
 
-// Encrypted copy so the owner can see their room password again.
+// encrypted copy so the owner can see the password again
 export function sealRoomPassword(plain: string): string | null {
   try {
     const s = seal(plain);

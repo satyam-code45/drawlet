@@ -28,8 +28,7 @@ const MODEL_FIELD: Record<AITask, keyof Preference> = {
 
 export const FREE_TIER_DAILY_CALLS = Number(process.env.AI_FREE_TIER_DAILY_CALLS ?? 10);
 
-// BYOK first, platform key second, quota error third. The credential is opened
-// here and handed straight to the call — never cached, never logged.
+// byok first, then platform key, then quota error; the credential is never cached or logged
 export function resolveCredential(
   task: AITask,
   pref: Preference | null,

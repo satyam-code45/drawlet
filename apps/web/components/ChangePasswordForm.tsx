@@ -54,7 +54,7 @@ export default function ChangePasswordForm() {
         { currentPassword, newPassword },
         { headers: { authorization: token } }
       );
-      // The change signs out every other session; keep this one with its fresh token.
+      // the change signs out other sessions, so keep this one with the fresh token
       if (res.data?.token) localStorage.setItem("token", res.data.token);
       setSuccess(true);
     } catch (err: unknown) {

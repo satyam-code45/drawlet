@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import { arrowHead, sketchLine, sketchRect } from "./HeroBoard";
 
-// The three steps, each with a small preview of that moment. The active step
-// moves along on its own until someone points at one.
+// the active step advances on its own until someone hovers one
 
 const STEPS = [
   { title: "Create a room", description: "Name it, and set a password if you want one." },
@@ -118,7 +117,7 @@ export default function HowItWorks() {
                   backgroundSize: "16px 16px",
                 }}
               >
-                {/* Remount on activation so the preview plays again. */}
+                {/* remount so the preview plays again */}
                 <div key={on ? `on-${i}` : `off-${i}`} className={`size-full transition-opacity duration-300 ${on ? "opacity-100" : "opacity-50"}`}>
                   <Preview />
                 </div>
@@ -126,7 +125,6 @@ export default function HowItWorks() {
               <div className="p-5">
                 <div className="flex items-center gap-3">
                   <span className={`nums font-mono text-sm ${on ? "text-primary" : "text-muted-foreground"}`}>{String(i + 1).padStart(2, "0")}</span>
-                  {/* Progress along the steps: fills while this step is the active one. */}
                   <span className="relative h-px flex-1 bg-border">
                     {on && <span key={`bar-${i}-${auto}`} className={`absolute inset-y-0 left-0 bg-primary ${auto ? "sb-bar" : "w-full"}`} />}
                   </span>

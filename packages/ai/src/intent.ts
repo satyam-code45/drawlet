@@ -2,9 +2,9 @@ import { z } from "zod";
 
 export const IntentSchema = z.object({
   action: z.enum(["generate", "evaluate", "edit", "answer"]),
-  // Rewritten as a standalone instruction, with pronouns resolved from history.
+  // standalone instruction with pronouns resolved from history
   instruction: z.string(),
-  // "clear the board and draw X": the new drawing replaces everything.
+  // "clear the board and draw X": the new drawing replaces everything
   clearFirst: z.boolean(),
   reason: z.string(),
 });

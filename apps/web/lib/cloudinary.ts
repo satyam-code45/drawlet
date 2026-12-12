@@ -14,9 +14,7 @@ interface SignResponse {
   folder: string;
 }
 
-// Cloudinary uploads are signed server-side (CLOUDINARY_API_SECRET never
-// reaches the browser) but the file bytes go straight from the browser to
-// Cloudinary — keeps large videos off our own server/serverless functions.
+// signed server-side so the secret stays private; bytes go straight from browser to cloudinary
 async function getUploadSignature(): Promise<SignResponse> {
   const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
   const res = await fetch(`${API_URL}/uploads/sign`, {
@@ -58,8 +56,7 @@ export async function uploadToCloudinary(
   return res.json();
 }
 
-// Cloudinary can rasterize a still frame from a video URL — swap the delivery
-// path to grab frame 0 and re-encode as a jpg, giving us a poster thumbnail.
+// swap the delivery path to get frame 0 as a jpg poster
 export function cloudinaryVideoPoster(videoUrl: string): string {
   return videoUrl.replace("/upload/", "/upload/so_0/").replace(/\.[^./]+$/, ".jpg");
 }

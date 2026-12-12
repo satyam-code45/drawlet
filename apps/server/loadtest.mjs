@@ -1,7 +1,4 @@
-// Drives N sockets across M rooms and reports broadcast latency percentiles.
-// Rooms must exist: an event for an unknown room fails to persist and is
-// deliberately never broadcast.
-// Usage: node loadtest.mjs <tokenFile> <roomIds> [sockets] [seconds]
+// usage: node loadtest.mjs <tokenFile> <roomIds> [sockets] [seconds]; rooms must exist
 import { WebSocket } from "ws";
 import { readFileSync } from "fs";
 

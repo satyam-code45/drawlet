@@ -11,8 +11,7 @@ export type Change =
 
 const NUMERIC = new Set(["x", "y", "width", "height", "strokeWidth", "fontSize"]);
 
-// A field the target cannot hold would apply silently and change nothing, so
-// it is reported as skipped instead of being called a success.
+// a field the target can't hold is reported as skipped, not as a success
 const FIELDS_BY_TYPE: Record<string, Set<string>> = {
   rect: new Set(["x", "y", "width", "height", "color", "fillColor", "strokeWidth"]),
   diamond: new Set(["x", "y", "width", "height", "color", "fillColor", "strokeWidth"]),
@@ -28,8 +27,7 @@ const FIELDS_BY_TYPE: Record<string, Set<string>> = {
 
 const supports = (s: Shape, field: string) => FIELDS_BY_TYPE[s.type]?.has(field) ?? false;
 
-// The whole point of the proposal model: the diff was computed against a board
-// that is seconds old, so every target is re-checked against live state.
+// the diff was computed on a board that may be stale, so recheck every target
 export function classifyDiff(
   diff: EditDiff,
   byAlias: Map<string, Shape>,
@@ -60,7 +58,7 @@ export function classifyDiff(
 
   for (const m of diff.modify) {
     let target = byAlias.get(m.ref);
-    // Asking to retitle a box means editing the text drawn inside it.
+    // retitling a box means editing the text drawn inside it
     if (m.field === "text" && target && target.type !== "text") {
       target = labelOf?.get(m.ref) ?? target;
     }
@@ -95,7 +93,7 @@ function statusOf(target: Shape | undefined, sawVersion: number, live: Map<strin
   if (!target?.id) return "orphaned";
   const now = live.get(target.id);
   if (!now) return "orphaned";
-  // Someone edited it while the model was thinking.
+  // edited while the model was thinking
   if ((now.version ?? 0) > sawVersion) return "stale";
   return "applicable";
 }
@@ -131,7 +129,7 @@ function toShape(a: EditDiff["add"][number]): Shape {
   return {
     type: a.type === "diamond" ? "diamond" : "rect",
     x: a.x, y: a.y, width: a.width, height: a.height,
-    // No colour or fill: the board's ink, readable on either theme.
+    // no colour or fill, so it uses the board's ink on either theme
     strokeWidth: 2,
   };
 }
@@ -143,13 +141,10 @@ const boxOf = (s: Shape): Box | null =>
     : s.type === "ellipse"
       ? { x: s.centerX - s.rx, y: s.centerY - s.ry, width: s.rx * 2, height: s.ry * 2 }
       : null;
-// How far a point is from a box; 0 inside it.
 const gap = (b: Box, x: number, y: number) =>
   Math.hypot(Math.max(b.x - x, 0, x - b.x - b.width), Math.max(b.y - y, 0, y - b.y - b.height));
 
-// Models are loose with arrow coordinates: an arrow meant to join two boxes
-// starts inside one or ends on a corner. Each added arrow whose ends sit near
-// two different boxes is redrawn edge to edge, the way generated diagrams are.
+// arrows whose ends sit near two different boxes get redrawn edge to edge
 export function snapArrows(changes: Change[], current: Shape[]) {
   const boxes = [...current, ...changes.flatMap((c) => (c.kind === "add" ? [c.shape] : []))]
     .map(boxOf).filter((b): b is Box => !!b);
@@ -164,7 +159,7 @@ export function snapArrows(changes: Change[], current: Shape[]) {
     const from = nearest(a.startX, a.startY), to = nearest(a.endX, a.endY);
     if (!from || !to || from === to) return;
     Object.assign(a, anchorPoints(from as DiagramNode, to as DiagramNode, { x: 0, y: 0 }));
-    // Its label is the text added right after it; keep it at the new midpoint.
+    // its label is the text added right after it; keep it at the new midpoint
     const label = changes[i + 1];
     if (label?.kind === "add" && label.shape.type === "text") {
       label.shape.x = (a.startX + a.endX) / 2 + 6;

@@ -18,7 +18,7 @@ test("a target untouched since the model saw it is applicable", () => {
   assert.equal(changes[0]!.status, "applicable");
 });
 
-// The headline case: someone edited it while the model was thinking.
+// someone edited it while the model was thinking
 test("a target edited mid-flight is stale", () => {
   const seen = shape("a", 3);
   const now = shape("a", 7);
@@ -95,7 +95,6 @@ test("retitling a box is redirected to the text inside it", () => {
   assert.equal((changes[0] as { id: string }).id, "lbl");
 });
 
-// Previously this applied silently and the user was told it worked.
 test("a field the shape cannot hold is reported, not silently dropped", () => {
   const box = shape("box", 1);
   const changes = classifyDiff(

@@ -6,9 +6,7 @@ import { replayEvents } from "@/draw/replay";
 import { roomHeaders } from "@/lib/room-pass";
 import { API_URL } from "@/config";
 
-// A small, read-only picture of a room's board, drawn from its saved shapes.
-// Images and video show as outlined boxes; text as text. Colours follow the
-// board, with unset ones taking the current text colour.
+// read-only thumbnail of a room; images and video show as outlined boxes
 
 type Box = { minX: number; minY: number; maxX: number; maxY: number };
 
@@ -132,7 +130,7 @@ export default function BoardThumb({ board }: { board: BoardSummary | "loading" 
       </div>
     );
   }
-  // Pad the drawing, and keep a minimum size so one small shape is not blown up.
+  // pad, with a minimum size so one small shape isn't blown up
   const box = b as Box;
   const pad = 24;
   const w = Math.max(box.maxX - box.minX, 240) + pad * 2;

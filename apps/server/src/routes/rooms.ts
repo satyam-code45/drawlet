@@ -16,7 +16,7 @@ const MESSAGES_PAGE = 50;
 const publicRoom = (room: { id: number; slug: string; name: string | null; password: string | null }) =>
   ({ id: room.id, slug: room.slug, name: room.name, hasPassword: !!room.password });
 
-// Upgrades a plain-text password from an old room to a hash on first correct use.
+// rehash a legacy plain-text password on first correct use
 async function checkRoomPassword(room: { id: number; password: string | null }, given: unknown) {
   if (!room.password || typeof given !== "string" || !given) return false;
   if (!(await roomPasswordOk(room.password, given))) return false;
@@ -85,7 +85,6 @@ rooms.post("/join/:slug", async (req, res) => {
   return void res.json({ roomId: room.id, roomToken: signRoomToken(room.id, userId) });
 });
 
-// Called by the canvas before connecting, with a saved pass or a freshly typed password.
 rooms.post("/rooms/:roomId/access", async (req, res) => {
   const access = await roomAccess(req, req.params.roomId);
   if (!("status" in access)) {
@@ -112,7 +111,7 @@ rooms.get("/rooms/:roomId/board", async (req, res) => {
     orderBy: { id: "desc" },
   });
 
-  // upTo is the last event the snapshot covers; anything newer is replayed on top.
+  // upTo is the last event the snapshot covers, newer ones replay on top
   let upTo = 0;
   let shapes: unknown[] = [];
   if (snapshot) {

@@ -4,8 +4,7 @@ import { generate, resolveCredential, AIError, type AITask } from "@repo/ai";
 
 const PER_MINUTE = Number(process.env.AI_CALLS_PER_MINUTE ?? 6);
 
-// Shared path for every AI route: resolve whose key pays, reserve a slot, call,
-// then fill in what it actually cost.
+// shared path for ai routes: pick whose key pays, reserve a slot, call, record cost
 export async function callAI<T>(opts: {
   userId: string;
   task: AITask;
@@ -52,8 +51,7 @@ export async function callAI<T>(opts: {
   return { result, onPlatformKey: resolved.onPlatformKey };
 }
 
-// Counting then inserting races: eight concurrent requests all read zero. An
-// advisory lock serialises the whole check per user instead.
+// count-then-insert races under bursts, so an advisory lock serialises it per user
 async function reserve(
   userId: string,
   task: AITask,
@@ -93,8 +91,7 @@ async function reserve(
 
     return { usageId: row.id, resolved };
   }, {
-    // The advisory lock serialises a burst, so queued callers need longer than
-    // Prisma's 5s default before they even get to run.
+    // queued callers behind the lock need more than prisma's 5s default
     maxWait: 20_000,
     timeout: 20_000,
   });

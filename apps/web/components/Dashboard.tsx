@@ -31,7 +31,7 @@ interface Room {
   name: string | null;
   adminId: string;
   hasPassword: boolean;
-  // Owner's list only; null for rooms made before passwords were kept encrypted.
+  // owner's list only; null for rooms made before passwords were stored encrypted
   password?: string | null;
   createdAt: string;
 }
@@ -44,7 +44,6 @@ export default function Dashboard() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loadingRooms, setLoadingRooms] = useState(true);
 
-  // Create room state
   const [newRoomName, setNewRoomName] = useState("");
   const [newRoomPassword, setNewRoomPassword] = useState("");
   const [showCreatePassword, setShowCreatePassword] = useState(false);
@@ -53,7 +52,6 @@ export default function Dashboard() {
   const [createdRoom, setCreatedRoom] = useState<{ id: number; slug: string; name: string; password: string | null } | null>(null);
   const [showCreatedPassword, setShowCreatedPassword] = useState(false);
 
-  // Join room state
   const [joinSlug, setJoinSlug] = useState("");
   const [joinPassword, setJoinPassword] = useState("");
   const [showJoinPassword, setShowJoinPassword] = useState(false);
@@ -82,7 +80,6 @@ export default function Dashboard() {
       });
       setRooms(res.data.rooms ?? []);
     } catch {
-      // silently fail — rooms section will show empty state
     } finally {
       setLoadingRooms(false);
     }
@@ -105,14 +102,13 @@ export default function Dashboard() {
       );
       const { roomId, slug, password } = res.data;
       setCreatedRoom({ id: roomId, slug, name: trimmed, password: password ?? null });
-      // Show it in the grid straight away; the refetch below only confirms it.
+      // show it right away, the refetch below only confirms it
       setRooms((prev) => [
         { id: roomId, slug, name: trimmed, adminId: "", hasPassword: !!password, password: password ?? null, createdAt: new Date().toISOString() },
         ...prev.filter((r) => r.id !== roomId),
       ]);
       setNewRoomName("");
       setNewRoomPassword("");
-      // Refresh room list in background
       fetchRooms(token);
     } catch (err: unknown) {
       setCreateError(
@@ -227,7 +223,6 @@ export default function Dashboard() {
         </div>
 
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
-          {/* New room and join: a narrow column on desktop, after the rooms on a phone. */}
           <div className="order-2 space-y-6">
             <section className="sb-rise rounded-2xl border border-border bg-card p-5" style={{ animationDelay: "200ms" }} aria-labelledby="new-room-h">
               <h2 id="new-room-h" className="text-base tracking-normal">New room</h2>
@@ -380,7 +375,6 @@ export default function Dashboard() {
             </section>
           </div>
 
-          {/* The rooms themselves: one list, one row each. */}
           <section className="order-1" aria-label="Rooms">
             {loadingRooms ? (
               <div className="grid gap-4 sm:grid-cols-2">
@@ -437,7 +431,6 @@ export default function Dashboard() {
   );
 }
 
-// "3 hours ago", "yesterday", or the date once it is over a week old.
 function ago(iso: string) {
   const ms = Date.now() - new Date(iso).getTime();
   const min = Math.round(ms / 60000);
@@ -476,7 +469,7 @@ function RoomCard({
       className={`sb-rise group relative flex flex-col overflow-hidden rounded-2xl border bg-card transition-[border-color,box-shadow,opacity] duration-200 hover:border-foreground/20 ${opening ? "border-foreground/30 opacity-70" : "border-border"} hover:shadow-[0_12px_32px_-16px_rgba(0,0,0,0.25)] focus-within:border-foreground/20`}
       style={{ animationDelay: `${Math.min(index, 8) * 60 + 100}ms` }}
     >
-      {/* The whole card opens the room; the small buttons below sit above this link. */}
+      {/* the whole card links to the room; the small buttons sit above it */}
       <button
         onClick={() => {
           setOpening(true);
@@ -509,13 +502,12 @@ function RoomCard({
             )}
           </p>
         </div>
-        {/* Only the copy button is its own target; the rest of the row, "Open" included, clicks through to the card. */}
         <div className="relative z-10 mt-auto flex items-center gap-1">
           <Button size="sm" variant="ghost" className="pointer-events-auto -ml-2 gap-1.5 text-muted-foreground" onClick={onCopy}>
             {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
             {copied ? "Copied" : "Copy code"}
           </Button>
-          {/* Only the owner's own rooms are listed, so the password can be shown here. */}
+          {/* only the owner's rooms are listed, so the password can be shown */}
           {room.hasPassword && (
             room.password ? (
               <Button

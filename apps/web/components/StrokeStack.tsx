@@ -2,9 +2,6 @@
 
 import { useState } from "react";
 
-// How one stroke reaches everyone, drawn as the four layers it passes through,
-// pulled apart in 3D. Hover a step to light its layer.
-
 const LAYERS = [
   { name: "Postgres", detail: "Every shape is saved with the room, so the board is there tomorrow." },
   { name: "WebSocket server", detail: "Your stroke goes to the room the moment you let go." },
@@ -39,7 +36,6 @@ export default function StrokeStack() {
               </div>
             );
           })}
-          {/* The stroke on its way down through the layers. */}
           <span className="stack-dot absolute left-[62%] top-[30%] size-3 rounded-full bg-[#d9480f]" />
         </div>
       </div>

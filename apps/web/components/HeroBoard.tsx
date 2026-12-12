@@ -14,12 +14,7 @@ import {
   Type,
 } from "lucide-react";
 
-// The landing's one rich moment: a board mid-session. The diagram draws itself
-// in, two people are sketching, and the assistant's suggestion arrives and
-// waits, the way a real pending edit does. Accept and Dismiss work.
-
-// Deterministic wobble so the strokes read as drawn by hand and render the
-// same on the server and the client.
+// deterministic wobble so server and client render the same strokes
 function jitter(seed: number) {
   let s = seed;
   return () => {
@@ -130,7 +125,7 @@ export default function HeroBoard() {
     setRun((r) => r + 1);
   };
 
-  // Pointer tilt: written straight to CSS variables, no re-render per move.
+  // tilt goes straight to css variables, no re-render per move
   const tilt = (e: React.PointerEvent<HTMLElement>) => {
     const el = e.currentTarget;
     const r = el.getBoundingClientRect();
@@ -177,7 +172,6 @@ export default function HeroBoard() {
           </span>
         </div>
 
-        {/* The toolbar and the assistant's card float above the board in 3D on desktop. */}
         <div
           className="lift-1 absolute left-3 top-[60px] z-10 flex gap-0.5 rounded-lg border border-border bg-card p-1"
           aria-hidden="true"
@@ -272,7 +266,6 @@ export default function HeroBoard() {
               </text>
             ))}
 
-            {/* The assistant's edit: ink and dashed while pending, a normal shape once accepted. */}
             <g
               className={`transition-opacity duration-300 ${suggestion === "dismissed" ? "opacity-0" : "opacity-100"}`}
               aria-hidden={suggestion === "dismissed"}
@@ -317,7 +310,6 @@ export default function HeroBoard() {
               </g>
             </g>
 
-            {/* Asha, mid-stroke next to the queue; Ravi arriving at the database. */}
             <path
               d={ASHA_STROKE}
               pathLength={1}

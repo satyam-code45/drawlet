@@ -4,7 +4,6 @@ import ThemeToggle from "./ThemeToggle";
 import HeroBackdrop from "./HeroBackdrop";
 import Words from "./Words";
 
-// The frame every account page shares: the wordmark, the form, nothing else.
 export default function AuthCard({
   title,
   subtitle,

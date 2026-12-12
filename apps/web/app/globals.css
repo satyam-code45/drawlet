@@ -45,7 +45,7 @@
 
 :root {
   --radius: 0.625rem;
-  /* Graphite ramp, one ink-blue accent. Hairlines are the text colour at 8%. */
+  /* graphite ramp, one ink-blue accent; hairlines are text colour at 8% */
   --background: #fafafa;
   --foreground: #171717;
   --card: #ffffff;
@@ -120,21 +120,17 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* Tailwind v4 dropped the hand cursor on buttons; clickable things show it. */
+  /* tailwind v4 dropped the pointer cursor on buttons */
   button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, label[for] {
     cursor: pointer;
   }
 }
 
-/* Counts and costs line up column-wise instead of jittering. */
 .nums {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
 }
 
-/* ── Typographic and interaction defaults ────────────────────────────────── */
-
-/* Large headings default to loose browser tracking and read soft. */
 h1, h2, h3 {
   font-weight: 500;
   letter-spacing: -0.02em;
@@ -145,7 +141,6 @@ p {
   text-wrap: pretty;
 }
 
-/* Anchor jumps land abruptly without this. */
 html {
   scroll-behavior: smooth;
 }
@@ -159,16 +154,15 @@ html {
   }
 }
 
-/* ── Board motion: strokes drawing themselves in, things arriving. One curve. ── */
+/* board motion */
 :root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes sb-draw { to { stroke-dashoffset: 0; } }
 @keyframes sb-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sb-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-/* pathLength="1" on the path makes one dash the whole stroke. */
+/* pathLength="1" on the path makes one dash the whole stroke */
 .sb-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sb-draw 700ms var(--ease-out) both; }
 .sb-fade { animation: sb-fade 400ms var(--ease-out) both; }
 .sb-rise { animation: sb-rise 420ms var(--ease-out) both; }
-/* Two collaborators' cursors arriving at where they are drawing. */
 @keyframes sb-asha {
   0% { transform: translate(-106px, 6px); opacity: 0; }
   10% { opacity: 1; }
@@ -181,8 +175,7 @@ html {
 .sb-asha { animation: sb-asha 1500ms var(--ease-out) 1300ms both; }
 .sb-ravi { animation: sb-ravi 1100ms var(--ease-out) 1900ms both; }
 
-/* Every focusable thing gets a visible ring, not just the ones we remembered.
-   In the base layer, so a component that draws its own focus style wins. */
+/* in the base layer so a component's own focus style wins */
 @layer base {
   :where(a, button, input, textarea, select, [tabindex]):focus-visible {
     outline: 2px solid var(--ring);
@@ -190,7 +183,6 @@ html {
   }
 }
 
-/* Keyboard users need a way past the nav. */
 .skip-link {
   position: fixed;
   top: 0;
@@ -206,15 +198,13 @@ html {
   color: var(--primary-foreground);
 }
 
-/* The canvas is a fixed viewport app; nothing here should scroll the document,
-   and a stray scrollIntoView used to drag the whole UI off the top. */
+/* the canvas is a fixed viewport app, nothing should scroll the document */
 body:has([data-app-shell]) {
   overflow: hidden;
   overscroll-behavior: none;
 }
 
-/* ── 3D: the hero board rests tilted and follows the pointer; its toolbar and
-   the assistant's card float above it. Desktop only, and still when asked. ── */
+/* hero tilt, desktop only and off with reduced motion */
 .tilt { transition: transform 500ms var(--ease-out); }
 @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
   .tilt-stage { perspective: 1600px; }
@@ -226,7 +216,6 @@ body:has([data-app-shell]) {
   .tilt .lift-2 { transform: translateZ(64px); }
 }
 
-/* The stack: four layers a stroke passes through, pulled apart in 3D. */
 .stack { perspective: 1400px; }
 .stack-inner {
   position: relative;
@@ -249,14 +238,12 @@ body:has([data-app-shell]) {
 .stack-dot { animation: sb-travel 2.8s var(--ease-out) infinite; }
 @media (prefers-reduced-motion: reduce) { .stack-dot { animation: none; opacity: 0; } }
 
-/* How it works: the name types itself in; the step bar fills while active. */
 @keyframes sb-type { from { max-width: 0; } to { max-width: 16ch; } }
 .sb-type { animation: sb-type 1200ms steps(15) 200ms both; }
 @keyframes sb-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .sb-bar { width: 100%; transform-origin: left; animation: sb-bar 3200ms linear both; }
 
-/* ── Backdrop: the page is a whiteboard. A faint dot grid everywhere, a
-   stronger one behind the hero that fades out, and a few pencil doodles. ── */
+/* backdrop */
 .paper {
   background-image: radial-gradient(circle, color-mix(in srgb, var(--foreground) 9%, transparent) 1px, transparent 1.2px);
   background-size: 24px 24px;
@@ -272,8 +259,7 @@ body:has([data-app-shell]) {
 .doodle { color: color-mix(in srgb, var(--foreground) 22%, transparent); }
 
 
-/* ── Scroll reveals. ScrollReveal adds .reveal-ready to <html> and .in to each
-   element as it enters the view, so without scripting everything just shows. ── */
+/* scroll reveals: without js .reveal-ready is never set, so everything shows */
 @keyframes sb-word { from { opacity: 0; transform: translateY(0.45em); } to { opacity: 1; transform: none; } }
 .sb-words > span, .sb-words-load > span { display: inline-block; white-space: pre; }
 @media (prefers-reduced-motion: no-preference) {
@@ -287,7 +273,6 @@ body:has([data-app-shell]) {
   }
   .reveal-ready .sb-words.in > span { opacity: 1; transform: none; }
 
-  /* Paragraphs and blocks: fade and rise, after the heading has started. */
   .reveal-ready [data-reveal] {
     opacity: 0;
     transform: translateY(16px);
@@ -296,7 +281,6 @@ body:has([data-app-shell]) {
   }
   .reveal-ready [data-reveal].in { opacity: 1; transform: none; }
 
-  /* Lists and grids: children follow one after another. */
   .reveal-ready [data-reveal-children] > * {
     opacity: 0;
     transform: translateY(20px);
@@ -308,7 +292,6 @@ body:has([data-app-shell]) {
   [data-reveal-children] > :nth-child(4) { transition-delay: 270ms; }
   [data-reveal-children] > :nth-child(5) { transition-delay: 360ms; }
 
-  /* Hand-drawn strokes draw themselves when they arrive. */
   .reveal-ready .sb-draw-view { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1200ms var(--ease-out) 300ms; }
   .reveal-ready .in .sb-draw-view, .reveal-ready .sb-draw-view.in { stroke-dashoffset: 0; }
 }

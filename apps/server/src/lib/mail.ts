@@ -1,11 +1,6 @@
 import nodemailer from "nodemailer";
 
-// Sends plain-text mail through the SMTP server in SMTP_ADDR (host:port; 587
-// with STARTTLS, e.g. smtp.gmail.com:587 and an app password). The same four
-// settings Cortex reads, so one mail account serves both.
-//
-// Returns false when no server is configured, so the caller can decide what
-// that means: logging the link locally, refusing in production.
+// plain-text mail via SMTP_ADDR (host:port); returns false when no server is configured
 export async function sendMail(to: string, subject: string, text: string): Promise<boolean> {
   const addr = process.env.SMTP_ADDR;
   if (!addr) return false;

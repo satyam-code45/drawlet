@@ -15,8 +15,6 @@ import {
 } from "lucide-react";
 import { arrowHead, sketchLine, sketchRect } from "./HeroBoard";
 
-// Each feature shows itself working in a small board, instead of an icon.
-
 const d = (ms: number) => ({ animationDelay: `${ms}ms` });
 
 function Tile({
@@ -49,7 +47,6 @@ function Tile({
   );
 }
 
-// ── Draw live: pick a tool, it draws; two people are in the room with you.
 type Shape = "rect" | "ellipse" | "diamond" | "arrow";
 const SHAPES: { id: Shape; Icon: typeof Square; label: string }[] = [
   { id: "rect", Icon: Square, label: "Rectangle" },
@@ -127,7 +124,6 @@ function DrawLive() {
   );
 }
 
-// ── Rooms with a code: a real copy button and a lock you can flip.
 function RoomCode() {
   const [copied, setCopied] = useState(false);
   const [locked, setLocked] = useState(true);
@@ -170,7 +166,6 @@ function RoomCode() {
   );
 }
 
-// ── Undo: the room's history, stepped back and forward.
 const HISTORY = [
   sketchRect(24, 40, 70, 44, 3),
   `${sketchLine(94, 62, 132, 62, 7)} ${arrowHead(94, 62, 132, 62)}`,
@@ -215,7 +210,6 @@ function UndoRoom() {
   );
 }
 
-// ── Images: a screenshot dropped next to the sketch, with an arrow to it.
 function DroppedImage() {
   return (
     <>
@@ -227,7 +221,6 @@ function DroppedImage() {
         <path d="M 86 84 Q 104 72 118 76" fill="none" stroke="#d9480f" strokeWidth="2" strokeLinecap="round" />
         <path d={arrowHead(108, 74, 118, 76)} fill="none" stroke="#d9480f" strokeWidth="2" strokeLinecap="round" />
       </svg>
-      {/* A small stand-in for a dropped screenshot: a sign-in form. */}
       <div
         className="sb-rise absolute right-4 top-1/2 w-[46%] -translate-y-1/2 rotate-2 rounded-lg border border-border bg-background p-2.5 shadow-[0_8px_20px_-8px_rgba(0,0,0,0.25)] transition-transform duration-300 hover:rotate-0"
         style={d(200)}
@@ -242,7 +235,6 @@ function DroppedImage() {
   );
 }
 
-// ── Assistant: the question and what it did, pointing to the section below.
 function AssistantNote() {
   return (
     <div className="absolute inset-0 flex flex-col justify-center gap-3 p-5 text-sm">

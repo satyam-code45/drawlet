@@ -21,7 +21,7 @@ const REPO = "https://github.com/satyam-code45/drawlet";
 export default function Page() {
   return (
     <div className="paper min-h-screen bg-background text-foreground">
-      {/* Opening the site signed in goes to your rooms; /home shows this page regardless. */}
+      {/* signed-in visitors go to their rooms; /home shows this page regardless */}
       <SignedInRedirect path="/" />
       <ScrollReveal />
       <Navbar />
@@ -108,7 +108,6 @@ export default function Page() {
                 <Words text="Start with an" />
                 <span data-reveal style={{ "--delay": "250ms" } as React.CSSProperties} className="relative inline-block">
                   empty board
-                  {/* Hand-drawn underline, the way you would mark it on a whiteboard. */}
                   <svg data-draw viewBox="0 0 200 12" preserveAspectRatio="none" className="absolute -bottom-2 left-0 h-3 w-full" aria-hidden="true">
                     <path d="M 2 8 C 50 2, 120 12, 198 4" pathLength={1} className="sb-draw-view" fill="none" stroke="#d9480f" strokeWidth="2.5" strokeLinecap="round" />
                   </svg>
@@ -127,7 +126,6 @@ export default function Page() {
               </div>
             </div>
 
-            {/* The room waiting for you: a half-started sketch and two people already in it. */}
             <svg
               data-draw
               viewBox="0 0 520 360"
@@ -155,8 +153,7 @@ export default function Page() {
         </section>
       </main>
 
-      {/* No data-reveal here: the footer sits at the very bottom, so it never
-          clears the observer's -12% bottom margin and would stay invisible. */}
+      {/* no data-reveal: the footer never clears the observer's bottom margin */}
       <footer className="border-t border-border px-4 pb-8 pt-14 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-col justify-between gap-10 sm:flex-row">

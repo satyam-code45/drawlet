@@ -4,7 +4,7 @@ import { randomUUID } from "crypto";
 type Handler = (roomId: string, payload: string) => void;
 
 const CHANNEL = "drawlet:room";
-// Stamped on every publish so an instance ignores its own echo.
+// stamped on every publish so an instance ignores its own echo
 const INSTANCE = randomUUID();
 
 let pub: Redis | null = null;
@@ -13,8 +13,7 @@ let onRemote: Handler | null = null;
 
 export const busEnabled = () => pub !== null;
 
-// Without REDIS_URL the process is its own island, which is correct for a
-// single instance and keeps local dev dependency-free.
+// without REDIS_URL the process runs alone, fine for one instance and local dev
 export function startBus(handler: Handler) {
   onRemote = handler;
   const url = process.env.REDIS_URL;
@@ -46,8 +45,7 @@ export function publish(roomId: string, payload: string) {
 const presenceKey = (roomId: string) => `drawlet:presence:${roomId}`;
 const PRESENCE_TTL = 45;
 
-// A hard-crashed instance cannot clean up after itself, so entries expire
-// instead of haunting the room forever.
+// entries expire since a crashed instance can't clean up after itself
 export async function markPresent(roomId: string, userId: string, name: string) {
   if (!pub) return;
   await pub.hset(presenceKey(roomId), userId, JSON.stringify({ name, at: Date.now() }));

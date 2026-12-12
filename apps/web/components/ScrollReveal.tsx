@@ -2,8 +2,7 @@
 
 import { useEffect } from "react";
 
-// One observer for the whole page: marks each reveal target with .in the first
-// time it scrolls into view. Styles live in globals.css.
+// one observer for the page, adds .in to each target the first time it's seen
 const TARGETS = ".sb-words, [data-reveal], [data-reveal-children], [data-draw]";
 
 export default function ScrollReveal() {
@@ -21,8 +20,7 @@ export default function ScrollReveal() {
     );
     const watch = (scope: ParentNode) => scope.querySelectorAll(TARGETS).forEach((el) => io.observe(el));
     watch(document);
-    // Elements React adds later (a tab switch, a live reload) are watched too,
-    // or they would stay hidden.
+    // watch elements react adds later too, or they stay hidden
     const mo = new MutationObserver((records) => {
       for (const r of records)
         r.addedNodes.forEach((n) => {

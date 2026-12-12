@@ -1,5 +1,4 @@
-// The room pass the server hands out after checking a room's password. Kept per
-// room in localStorage and sent with every board, chat and assistant request.
+// room passes are kept per room in localStorage and sent with every room request
 export const roomPassKey = (roomId: string | number) => `roomToken:${roomId}`;
 
 export function roomHeaders(roomId: string | number): Record<string, string> {

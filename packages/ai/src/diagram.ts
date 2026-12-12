@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-// Every field required and no optionals: OpenAI strict mode rejects open-ended
-// schemas, so defaults are applied in clamp() instead.
+// every field required: openai strict mode rejects optionals, so clamp() fills defaults
 export const NodeSchema = z.object({
   id: z.string(),
   type: z.enum(["rectangle", "diamond", "ellipse"]),
@@ -29,8 +28,7 @@ export type DiagramNode = z.infer<typeof NodeSchema> & { stroke: string; fill: s
 export type DiagramConnection = z.infer<typeof ConnectionSchema>;
 export type Diagram = { title: string; elements: DiagramNode[]; connections: DiagramConnection[] };
 
-// Saturated strokes on pale fills read well on white and vanish on a dark
-// canvas, so each theme gets its own ramp.
+// saturated strokes on pale fills vanish on a dark canvas, so each theme gets its own ramp
 const PALETTE_LIGHT = [
   { stroke: "#2563eb", fill: "#dbeafe" },
   { stroke: "#16a34a", fill: "#dcfce7" },
@@ -63,8 +61,7 @@ const clampNum = (v: unknown, lo: number, hi: number, fallback: number) =>
 const slug = (v: string, fallback: string) =>
   v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || fallback;
 
-// The trust boundary around a non-deterministic component: a hallucinating
-// model must not be able to put nonsense on someone's canvas.
+// trust boundary: a hallucinating model must not put nonsense on someone's canvas
 export function clamp(raw: z.infer<typeof DiagramSchema>, theme: Theme = "light"): Diagram {
   const elements = raw.elements.slice(0, MAX_NODES).map((n, i) => {
     const ramp = theme === "dark" ? PALETTE_DARK : PALETTE_LIGHT;
@@ -90,14 +87,12 @@ export function clamp(raw: z.infer<typeof DiagramSchema>, theme: Theme = "light"
       to: slug(c.to, ""),
       label: c.label.replace(/\s+/g, " ").trim().slice(0, 32),
     }))
-    // Models routinely invent edges to nodes they never emitted.
+    // models routinely invent edges to nodes they never emitted
     .filter((c) => ids.has(c.from) && ids.has(c.to) && c.from !== c.to);
 
   return { title: raw.title.trim().slice(0, 80) || "Diagram", elements, connections };
 }
 
-// One prompt instead of five presets: the request already says what it is, and
-// the model picks conventions better than a dropdown does.
 export const DIAGRAM_SYSTEM = `You turn a description into a clear, labelled diagram.
 
 Work out what kind of diagram is being asked for and follow its conventions:

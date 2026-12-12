@@ -28,8 +28,7 @@ interface User {
 
 const users: User[] = [];
 
-// Everything the room should see goes through here: published to the bus so
-// other instances deliver it too, then handed to our own sockets.
+// published to the bus so other instances deliver it, then sent to local sockets
 function toRoom(roomId: string, payload: string) {
   publish(roomId, payload);
   deliverLocally(roomId, payload);
@@ -38,7 +37,7 @@ function toRoom(roomId: string, payload: string) {
 function deliverLocally(roomId: string, payload: string) {
   users.forEach((u) => {
     if (!u.rooms.includes(roomId) || u.ws.readyState !== WebSocket.OPEN) return;
-    // A slow reader must not grow an unbounded send buffer.
+    // a slow reader must not grow an unbounded send buffer
     if (u.ws.bufferedAmount > 1_000_000) return;
     u.ws.send(payload);
   });
@@ -46,20 +45,17 @@ function deliverLocally(roomId: string, payload: string) {
 
 startBus(deliverLocally);
 
-// Distinct close codes so the client can tell "log in again" from "bad token".
-// setTimeout's ceiling: larger delays wrap and fire immediately.
+// setTimeout's ceiling, larger delays wrap and fire immediately
 const MAX_TIMEOUT = 2_147_483_647;
 const CLOSE_INVALID = 4001;
 const CLOSE_EXPIRED = 4002;
 
-// Room ids are positive integers; the key everything is filed under is its string form.
 function roomKey(raw: unknown): string | null {
   const s = String(raw ?? "");
   return /^[1-9]\d{0,8}$/.test(s) ? s : null;
 }
 
-// Who may join: the owner, anyone when the room has no password, and anyone
-// holding a room pass the web app issued after checking the password.
+// owner, anyone if the room has no password, or a holder of a valid room pass
 async function mayJoin(roomId: number, userId: string, roomToken: unknown): Promise<boolean> {
   const room = await prismaClient.room.findUnique({ where: { id: roomId }, select: { adminId: true, password: true } });
   if (!room) return false;
@@ -67,7 +63,7 @@ async function mayJoin(roomId: number, userId: string, roomToken: unknown): Prom
 }
 
 async function broadcastPresence(roomId: string) {
-  // Reconnects can leave a stale entry overlapping the new one, so dedupe by userId.
+  // reconnects can leave a stale entry, so dedupe by userId
   const roomUsers = users.filter((u) => u.rooms.includes(roomId) && u.ws.readyState === WebSocket.OPEN);
   const local = Array.from(new Map(roomUsers.map((u) => [u.userId, u])).values())
     .map((u) => ({ userId: u.userId, name: u.name }));
@@ -79,7 +75,7 @@ async function broadcastPresence(roomId: string) {
   toRoom(roomId, JSON.stringify({ type: "presence", roomId, users: everyone }));
 }
 
-// The login is checked during the handshake, so a bad token gets a 401 instead of a socket that dies right after opening.
+// auth runs in the handshake so a bad token gets a 401, not a socket that dies
 export function attachRealtime(server: Server) {
   const authOf = new WeakMap<IncomingMessage, { userId: string; expiresAt: number }>();
   const wss = new WebSocketServer({
@@ -101,8 +97,7 @@ wss.on("connection", function connection(ws, request) {
   const url = request.url;
   if (!url) { ws.close(); return; }
 
-  // Already checked in verifyClient; kept as a promise so the handlers below,
-  // which wait on it, are unchanged.
+  // already checked in verifyClient
   let userId = "";
   const ready = Promise.resolve(authOf.get(request) ?? null).then((auth) => {
     if (!auth) { ws.close(CLOSE_INVALID, "invalid token"); return false; }
@@ -113,16 +108,14 @@ wss.on("connection", function connection(ws, request) {
     return true;
   }, () => { ws.close(CLOSE_INVALID, "invalid token"); return false; });
 
-  // The token was only ever checked at connect; without this a 30-day JWT is
-  // trusted for 30 days of uninterrupted socket.
+  // close the socket when the token expires, not just check it at connect
   let expiryTimer: NodeJS.Timeout | undefined;
   const armExpiry = (expiresAt: number) => {
     clearTimeout(expiryTimer);
     if (!expiresAt) return;
     const ms = expiresAt - Date.now();
     if (ms <= 0) { ws.close(CLOSE_EXPIRED, "token expired"); return; }
-    // setTimeout silently clamps anything over ~24.8 days to 1ms, which closed
-    // every socket instantly on our 30-day tokens. Re-arm in bounded chunks.
+    // setTimeout clamps anything over ~24.8 days to 1ms, so re-arm in chunks
     expiryTimer = setTimeout(
       () => armExpiry(expiresAt),
       Math.min(ms, MAX_TIMEOUT),
@@ -136,11 +129,10 @@ wss.on("connection", function connection(ws, request) {
     try {
       parsedData = JSON.parse(data as unknown as string);
     } catch {
-      return; // malformed frame — ignore rather than crash the handler
+      return; // malformed frame, ignore rather than crash the handler
     }
 
-    // Keep-alive from an open room: receiving it is the point (it keeps the
-    // Render instance awake), so there is nothing to do.
+    // keep-alive ping, receiving it is the whole point
     if (parsedData.type === "ping") return;
 
     try {
@@ -177,7 +169,7 @@ wss.on("connection", function connection(ws, request) {
         return;
       }
 
-      // Ephemeral: tells the room why shapes are about to appear. Never stored.
+      // ephemeral, never stored
       if (parsedData.type === "ai_activity") {
         const user = users.find((x) => x.ws === ws);
         const roomId = String(parsedData.roomId);
@@ -194,7 +186,7 @@ wss.on("connection", function connection(ws, request) {
 
       if (parsedData.type === "chat_message") {
         const user = users.find((x) => x.ws === ws);
-        // Only into rooms this socket joined, which is where access is checked.
+        // only into rooms this socket joined, which is where access is checked
         if (!user || !user.rooms.includes(String(parsedData.roomId))) return;
         const roomId = Number(parsedData.roomId);
         const text = String(parsedData.text ?? "").slice(0, 2000).trim();
@@ -217,7 +209,7 @@ wss.on("connection", function connection(ws, request) {
         }));
 
         if (/(^|\s)@ai\b/i.test(text)) {
-          // Deliberately fire and forget: the reply streams on its own.
+          // fire and forget, the reply streams on its own
           void runAI({
             roomId,
             userId,
@@ -239,10 +231,7 @@ wss.on("connection", function connection(ws, request) {
         let body: Record<string, unknown>;
         try { body = JSON.parse(message); } catch { return; }
         if (!body || typeof body !== "object") return;
-        // A snapshot is a message whose top level says snapshot: true, never one
-        // that merely contains the word. Its upTo (the last event it covers) is
-        // capped at the room's real last event, so a forged huge upTo cannot
-        // hide every later change.
+        // only a top-level snapshot: true counts; upTo is capped so a forged one hides nothing
         const isSnapshot = body.snapshot === true;
         if (isSnapshot) {
           const last = await prismaClient.boardEvent.findFirst({
@@ -252,9 +241,7 @@ wss.on("connection", function connection(ws, request) {
           message = JSON.stringify(body);
         }
 
-        // Neon (and Render, right after a cold start) can drop or time out the very
-        // first query after a period of inactivity while compute resumes — retry once
-        // with a short delay before giving up, instead of silently losing the draw.
+        // the first query after idle can fail while the db wakes up, so retry once
         let persisted = false;
         let lastErr: unknown;
         for (let attempt = 0; attempt < 2 && !persisted; attempt++) {
@@ -270,16 +257,14 @@ wss.on("connection", function connection(ws, request) {
 
         if (!persisted) {
           console.error(`[ws] failed to persist board event for room ${roomId} after retry:`, lastErr);
-          // Never broadcast what didn't actually save — otherwise everyone else sees the
-          // shape live while a page refresh (which replays from the DB) never will,
-          // silently diverging. Tell the sender instead so their client can react.
+          // never broadcast what didn't save, a reload would diverge from what others saw
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ type: "board_failed", roomId }));
           }
           return;
         }
 
-        // Snapshots are a storage detail, not a board change — nobody needs them pushed.
+        // snapshots are a storage detail, nobody needs them pushed
         if (isSnapshot) return;
 
         toRoom(String(roomId), JSON.stringify({ type: "board", message, roomId }));

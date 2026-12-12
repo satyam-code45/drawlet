@@ -18,9 +18,9 @@ function masterKey(): Buffer {
   return key;
 }
 
-// GCM over CBC so a tampered ciphertext fails loudly instead of decrypting to garbage.
+// gcm so tampered ciphertext fails loudly instead of decrypting to garbage
 export function seal(plaintext: string): SealedKey {
-  // Fresh nonce every time — reuse under GCM leaks the key stream.
+  // fresh nonce every time, reuse under gcm leaks the key stream
   const iv = randomBytes(12);
   const cipher = createCipheriv(ALGO, masterKey(), iv);
   const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
@@ -33,7 +33,7 @@ export function open(sealed: SealedKey): string {
   return Buffer.concat([decipher.update(sealed.ciphertext), decipher.final()]).toString("utf8");
 }
 
-// One-way is correct here: spotting a duplicate key never needs the key back.
+// one-way is fine, spotting a duplicate never needs the key back
 export function fingerprint(plaintext: string): string {
   return createHash("sha256").update(plaintext).digest("hex");
 }

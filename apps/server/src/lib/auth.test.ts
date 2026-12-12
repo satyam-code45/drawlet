@@ -3,8 +3,7 @@ import assert from "node:assert/strict";
 import jwt from "jsonwebtoken";
 import { getUserId, readResetToken, signResetToken, signToken, JWT_SECRET } from "./auth.ts";
 
-// A reset token is bound to the password hash it was issued against, so it
-// stops working the moment the password changes: single use, no table.
+// reset tokens are bound to the password hash, so a password change kills them
 test("reset token works for its own password hash only", () => {
   const token = signResetToken("a@b.co", "$2b$10$hashBefore");
   const claim = readResetToken(token);
@@ -21,7 +20,7 @@ test("a sign-in token or garbage is not a reset token", () => {
 
 const withAuth = (token: string) => ({ get: (name: string) => (name === "authorization" ? token : undefined) });
 
-// These are refused before any database lookup, which is what lets them run here.
+// refused before any db lookup, so these run without one
 test("a reset link or a room pass is never a login", async () => {
   assert.equal(await getUserId(withAuth(signResetToken("a@b.co", "$2b$10$hash"))), null);
   const roomPass = jwt.sign({ purpose: "room", roomId: 1, userId: "user-1" }, JWT_SECRET);

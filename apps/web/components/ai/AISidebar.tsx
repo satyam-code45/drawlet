@@ -12,8 +12,7 @@ type Props = {
   onClose: () => void;
 };
 
-// One thread rather than tabs: the assistant can only build on what came before
-// if drawing, critiquing and chatting share a single history.
+// one thread, not tabs, so drawing, critique and chat share history
 export default function AISidebar({ game, roomId, open, onClose }: Props) {
   useEffect(() => {
     if (!open) return;
@@ -22,9 +21,7 @@ export default function AISidebar({ game, roomId, open, onClose }: Props) {
     return () => window.removeEventListener("keydown", esc);
   }, [open, onClose]);
 
-  // Stays mounted while closed, only hidden: the thread loads once when the
-  // room opens and keeps receiving messages, so reopening shows it at once
-  // instead of fetching it again behind a loading flicker.
+  // stays mounted while closed so it keeps receiving messages and reopens instantly
   return (
     <aside
       aria-label="Assistant"

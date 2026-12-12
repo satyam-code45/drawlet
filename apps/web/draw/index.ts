@@ -14,8 +14,7 @@ export type Tool =
   | "text"
   | "eraser";
 
-// Every shape carries an id (so erases can be replayed from the DB) and an
-// optional locked flag (locked shapes can't be moved or resized).
+// ids let erases replay from the db; locked shapes can't be moved or resized
 type BaseShape = { id?: string; locked?: boolean; version?: number };
 
 export type Shape =
@@ -48,7 +47,7 @@ type HandleId = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 const OPPOSITE_HANDLE: Record<HandleId, HandleId> = {
   nw: "se", n: "s", ne: "sw", e: "w", se: "nw", s: "n", sw: "ne", w: "e",
 };
-// Which raw-shape edge moves for a given drag handle, per axis (undefined = that axis doesn't scale)
+// which raw edge moves per handle and axis, undefined means that axis doesn't scale
 const MOVING_X: Partial<Record<HandleId, "min" | "max">> = { nw: "min", w: "min", sw: "min", ne: "max", e: "max", se: "max" };
 const MOVING_Y: Partial<Record<HandleId, "min" | "max">> = { nw: "min", n: "min", ne: "min", sw: "max", s: "max", se: "max" };
 const CURSOR_FOR_HANDLE: Record<HandleId, string> = {
@@ -58,11 +57,8 @@ const CURSOR_FOR_HANDLE: Record<HandleId, string> = {
   e: "ew-resize", w: "ew-resize",
 };
 
-// Shape kinds that carry a stroke/text `color` field
 const COLORABLE_TYPES = new Set<Shape["type"]>(["rect", "ellipse", "diamond", "arrow", "line", "pencil", "highlighter", "text"]);
-// Closed shapes that can be filled with a background color
 const FILLABLE_TYPES = new Set<Shape["type"]>(["rect", "ellipse", "diamond"]);
-// Shapes with an adjustable stroke/border width
 const STROKE_WIDTH_TYPES = new Set<Shape["type"]>(["rect", "ellipse", "diamond", "arrow", "line", "pencil"]);
 
 const SNAPSHOT_EVERY = 500;
@@ -83,17 +79,15 @@ export class Game {
   private roomId: string;
   private socket: WebSocket;
 
-  // Drawing state
   private clicked = false;
   private startX = 0;
   private startY = 0;
   private currentPencilPoints: { x: number; y: number }[] = [];
 
-  // Eraser: accumulate erased shape ids during a drag, flush on mouseUp
+  // erased ids pile up during a drag and flush on mouseup
   private pendingErasedIds: Set<string> = new Set();
   private pendingErasedShapes: Shape[] = [];
 
-  // Selection / move / resize state (select tool)
   private selectedIds: Set<string> = new Set();
   private dragKind: "none" | "marquee" | "move" | "resize" = "none";
   private marqueeStart: { x: number; y: number } | null = null;
@@ -105,7 +99,6 @@ export class Game {
   private resizeOriginalShape: Shape | null = null;
   private resizeOriginalBounds: Bounds | null = null;
 
-  // Undo history: each entry is an added shape id, a set of erased shapes, or pre-mutation snapshots
   private history: Array<
     | { type: "add"; shapeId: string }
     | { type: "batch"; shapeIds: string[] }
@@ -114,12 +107,7 @@ export class Game {
     | { type: "update"; before: Shape[] }
   > = [];
 
-  // Redo stack: the forward-direction counterpart of whatever was just undone. Captured
-  // lazily inside undo()/redo() themselves (never at action time) — because history is a
-  // strict LIFO stack, by the time an entry is undone every later mutation on the same
-  // shape has already been undone too, so "current state" at that instant is always the
-  // right snapshot to redo back to. Any *new* action clears this: redoing after a fresh
-  // edit would resurrect a timeline that no longer makes sense.
+  // filled lazily in undo/redo since history is strict lifo; any new action clears it
   private redoStack: Array<
     | { type: "add"; shape: Shape }
     | { type: "batch"; shapes: Shape[] }
@@ -128,7 +116,6 @@ export class Game {
     | { type: "update"; after: Shape[] }
   > = [];
 
-  // Zoom / pan
   private zoom = 1;
   private panX = 0;
   private panY = 0;
@@ -136,25 +123,21 @@ export class Game {
   private panStartX = 0;
   private panStartY = 0;
 
-  // Device pixel ratio scaling — keeps strokes/text crisp on high-DPI screens
   private dpr = 1;
   private logicalWidth = 0;
   private logicalHeight = 0;
 
   selectedTool: Tool = "rect";
 
-  // Style state applied to newly-created shapes
   private currentColor: string | null = null; // null = follow theme default
   private currentFillColor: string | null = null; // null = transparent
   private currentStrokeWidth = 2;
   private currentFontSize = 20;
   private canvasColor: string | null = null; // null = follow theme default background
   private imageCache: Map<string, HTMLImageElement> = new Map();
-  // Rendered translucent on top and never broadcast or persisted. Used for the
-  // AI generating placeholder and, later, proposed edits awaiting approval.
+  // drawn translucent on top, never broadcast or persisted
   private previewShapes: Shape[] = [];
-  // An edit's other half: shapes it would change (drawn faint under their new
-  // version) and shapes it would remove (drawn dashed red).
+  // shapes a proposal would change (drawn faint) or remove (drawn dashed red)
   private previewHide = new Set<string>();
   private previewRemove = new Set<string>();
   private previewLabel = "";
@@ -165,14 +148,10 @@ export class Game {
   private onSelectionChange?: (info: SelectionInfo) => void;
   onAIActivity?: (who: string | null) => void;
   onChat?: (msg: Record<string, unknown>) => void;
-  // Inserted content is selected, but the old tool stayed active so the handles
-  // could not be used. Drawing goes through addShape and is unaffected.
   onInsert?: () => void;
-  // Lets the thread drop a pending proposal when the canvas is used instead.
   requestDiscardPreview?: () => void;
   requestPlacePreview?: () => void;
-  // Where the pending proposal sits on screen, so the page can pin its card
-  // beside it; null when nothing is pending. Fires again on every pan or zoom.
+  // screen box of the pending proposal, null when nothing is pending
   onPreviewChange?: (info: PreviewInfo) => void;
 
   constructor(
@@ -200,11 +179,9 @@ export class Game {
     this.canvas.addEventListener("wheel", this.wheelHandler, { passive: false });
   }
 
-  // ── Theme ──────────────────────────────────────────────────────────────────
   private get isDark() { return document.documentElement.classList.contains("dark"); }
   private get bgColor() { return this.canvasColor ?? (this.isDark ? "#161618" : "#f8f9fa"); }
-  // Default draw/text color adapts to whatever background is active (theme or custom)
-  // so it never disappears against a light background picked while the site is dark, or vice versa.
+  // default ink follows the active background, not the site theme
   private get bgIsLight() {
     const [r, g, b] = hexToRgb(this.bgColor);
     const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
@@ -212,7 +189,6 @@ export class Game {
   }
   private get strokeColor() { return this.bgIsLight ? "rgba(20,20,20,0.88)" : "rgba(255,255,255,0.88)"; }
 
-  // ── Coordinates ───────────────────────────────────────────────────────────
   private toCanvas(clientX: number, clientY: number) {
     const r = this.canvas.getBoundingClientRect();
     return {
@@ -221,7 +197,6 @@ export class Game {
     };
   }
 
-  // ── Public API ────────────────────────────────────────────────────────────
   setTool(tool: Tool) {
     if (tool !== "select") this.clearSelection();
     this.selectedTool = tool;
@@ -233,11 +208,9 @@ export class Game {
       "crosshair";
   }
 
-  // Resizes the backing canvas to match devicePixelRatio so strokes/text render crisp
-  // on high-DPI screens instead of being upscaled from a lower-resolution buffer.
+  // backing store matches devicePixelRatio so strokes stay crisp
   resize(cssWidth?: number, cssHeight?: number) {
-    // Measure the element itself: anything else can drift from the CSS box and
-    // offset every pointer coordinate.
+    // measure the element itself, anything else can drift and offset pointer coords
     const r = this.canvas.getBoundingClientRect();
     const w = cssWidth ?? r.width;
     const h = cssHeight ?? r.height;
@@ -260,17 +233,14 @@ export class Game {
     this.existingShapes.push(shape);
     this.history.push({ type: "add", shapeId: shape.id! });
     this.redoStack = [];
-    // Auto-select what you just drew so style-panel tweaks (stroke width, color, fill…)
-    // apply to it immediately, without switching to the select tool first. Stays selected
-    // until you switch tools or draw the next shape (which takes over the selection).
+    // auto-select the new shape so style tweaks apply to it right away
     this.selectedIds = new Set([shape.id!]);
     this.emitSelectionChange();
     this.clearCanvas();
     this.broadcastShapeUpdate(shape);
   }
 
-  // Bulk insert as one unit: one history entry, one frame. An AI-generated
-  // diagram should be one Ctrl+Z, not thirty.
+  // one history entry and one frame, so a generated diagram is a single undo
   sendChat(text: string, board: string) {
     this.socket.send(JSON.stringify({ type: "chat_message", roomId: Number(this.roomId), text, board }));
   }
@@ -279,8 +249,7 @@ export class Game {
     this.socket.send(JSON.stringify({ type: "ai_activity", roomId: Number(this.roomId), state }));
   }
 
-  // An accepted AI diff lands as one entry and one frame: adds, edits and
-  // removals together are a single change to undo.
+  // adds, edits and removals undo as one change
   applyDiff(opts: { add: Shape[]; modify: Array<{ id: string; apply: (s: Shape) => Shape }>; removeIds: string[] }) {
     const before: Shape[] = [];
     opts.modify.forEach(({ id, apply }) => {
@@ -309,8 +278,7 @@ export class Game {
     if (removed.length) this.sendErase(removed.map((s) => s.id!));
   }
 
-  // Rendered offscreen at 2x, independent of current pan and zoom, so the export
-  // is the board rather than whatever happens to be on screen.
+  // rendered offscreen at 2x, ignoring pan and zoom
   async exportPNG(opts: { selectionOnly?: boolean; transparent?: boolean; scale?: number } = {}) {
     const scale = opts.scale ?? 2;
     const source = opts.selectionOnly
@@ -321,7 +289,7 @@ export class Game {
     const b = this.getPaddedBounds(source, 24);
     const width = Math.max(1, Math.round((b.maxX - b.minX) * scale));
     const height = Math.max(1, Math.round((b.maxY - b.minY) * scale));
-    // Canvases have a hard size ceiling; fall back to 1x rather than failing.
+    // canvases have a hard size ceiling, fall back to 1x
     const safe = width > 16000 || height > 16000 ? 1 : scale;
 
     const off = document.createElement("canvas");
@@ -334,7 +302,6 @@ export class Game {
       ctx.fillRect(0, 0, off.width, off.height);
     }
 
-    // drawShape draws to this.ctx, so point it at the offscreen canvas and put it back.
     const realCtx = this.ctx;
     this.ctx = ctx;
     ctx.setTransform(safe, 0, 0, safe, -b.minX * safe, -b.minY * safe);
@@ -352,7 +319,7 @@ export class Game {
   duplicateSelected() {
     const picked = this.existingShapes.filter((s) => s.id && this.selectedIds.has(s.id));
     if (picked.length === 0) return;
-    // Fresh ids, or replay treats the clones as edits to the originals.
+    // fresh ids, or replay treats the clones as edits to the originals
     const clones = picked.map((s) => {
       const copy = structuredClone(s) as Shape & { id: string };
       copy.id = genId();
@@ -363,8 +330,7 @@ export class Game {
     this.addShapes(clones);
   }
 
-  // Array order is paint order, so reordering is a move plus an explicit event —
-  // replay is by id, and would otherwise reset the order on reload.
+  // array order is paint order; replay is by id, so reorder needs its own event
   reorderSelected(where: Where) {
     const next = reorder(this.existingShapes, this.selectedIds, where);
     if (next === this.existingShapes) return;
@@ -382,7 +348,7 @@ export class Game {
     this.previewHide = new Set(opts.hide ?? []);
     this.previewRemove = new Set(opts.remove ?? []);
     this.previewLabel = opts.label ?? "";
-    // A selection box around unrelated shapes would read as part of the proposal.
+    // a selection box around unrelated shapes would read as part of the proposal
     if (this.hasPreview() && this.selectedIds.size) { this.selectedIds = new Set(); this.emitSelectionChange(); }
     this.clearCanvas();
     if (!this.hasPreview()) this.onPreviewChange?.(null);
@@ -399,7 +365,6 @@ export class Game {
 
   hasPreview() { return this.previewShapes.length > 0 || this.previewRemove.size > 0; }
 
-  // Screen box around everything the proposal touches.
   private previewInfo(): PreviewInfo {
     const touched = this.existingShapes.filter((s) => s.id && (this.previewHide.has(s.id) || this.previewRemove.has(s.id)));
     const all = [...this.previewShapes, ...touched];
@@ -437,8 +402,7 @@ export class Game {
       const removed = this.existingShapes.find((s) => s.id === last.shapeId);
       this.existingShapes = this.existingShapes.filter((s) => s.id !== last.shapeId);
       this.sendErase([last.shapeId]);
-      // Snapshot what was actually removed so redo can bring back exactly that (not
-      // whatever the shape looked like at draw-time, in case it was edited since).
+      // snapshot what was actually removed, it may have been edited since it was drawn
       if (removed) this.redoStack.push({ type: "add", shape: structuredClone(removed) });
 
     } else if (last.type === "batch") {
@@ -467,8 +431,7 @@ export class Game {
       this.redoStack.push({ type: "erase", shapes: last.shapes });
 
     } else if (last.type === "update") {
-      // Capture the post-mutation state *before* we overwrite it — this is what redo
-      // needs to reapply the change we're about to undo.
+      // capture post-mutation state before overwriting it, redo needs it
       const after: Shape[] = last.before.map((snap) => {
         const cur = this.existingShapes.find((s) => s.id === snap.id);
         return cur ? structuredClone(cur) : snap;
@@ -486,9 +449,6 @@ export class Game {
     this.clearCanvas();
   }
 
-  // Reapplies the most recently undone action. Mirrors undo(): pops redoStack, applies
-  // the change forward, and pushes the corresponding entry back onto history so the
-  // redone action can itself be undone again.
   redo() {
     if (this.redoStack.length === 0) return;
     const next = this.redoStack.pop()!;
@@ -544,12 +504,11 @@ export class Game {
   zoomIn()  { const a = this.viewportAnchor(); this.glideZoom(this.zoom * 1.25, a.x, a.y); }
   zoomOut() { const a = this.viewportAnchor(); this.glideZoom(this.zoom / 1.25, a.x, a.y); }
 
-  // Back to 1:1 without moving what is under the middle of the screen.
+  // back to 1:1 keeping the screen centre fixed
   zoomToActual() {
     const a = this.viewportAnchor();
     this.glideZoom(1, a.x, a.y);
   }
-  // Frames everything drawn; falls back to 1:1 on an empty board.
   resetView() {
     if (this.zoomAnim !== null) { cancelAnimationFrame(this.zoomAnim); this.zoomAnim = null; }
     const b = this.getContentBounds();
@@ -574,10 +533,6 @@ export class Game {
     this.onZoomChange?.(this.zoom);
   }
 
-  // ── Style controls ──────────────────────────────────────────────────────
-  // Applies a mutation to every currently-selected shape of an allowed type — used so
-  // picking a style (color/fill/width/font size) affects an active selection immediately,
-  // not just shapes drawn afterward. Pushes one undo entry and broadcasts each change.
   private applyStyleToSelection(allowedTypes: Set<Shape["type"]>, mutate: (s: Shape) => void) {
     if (this.selectedIds.size === 0) return;
     const before: Shape[] = [];
@@ -628,7 +583,6 @@ export class Game {
   setCanvasColor(color: string | null) { this.canvasColor = color; this.clearCanvas(); }
   getCanvasColor() { return this.canvasColor; }
 
-  // ── Selection ─────────────────────────────────────────────────────────────
   getSelectedCount() { return this.selectedIds.size; }
 
   private emitSelectionChange() {
@@ -665,8 +619,7 @@ export class Game {
     this.sendErase(ids);
   }
 
-  // Toggles lock on the current selection — a locked shape can still be selected/recolored
-  // but can't be moved or resized. Toggling a mixed selection locks everything.
+  // locked shapes can still be selected and recoloured; a mixed selection locks all
   toggleLockSelected() {
     if (this.selectedIds.size === 0) return;
     const shapes = this.existingShapes.filter((s) => s.id && this.selectedIds.has(s.id));
@@ -693,8 +646,6 @@ export class Game {
     if (changed) this.emitSelectionChange();
   }
 
-  // Canvas-space point at the center of the current viewport (accounts for pan/zoom)
-  // Pans so a canvas-space point sits in the middle of the viewport.
   centreOn(point: { x: number; y: number }) {
     const rect = this.canvas.getBoundingClientRect();
     this.panX = rect.width / 2 - point.x * this.zoom;
@@ -704,7 +655,6 @@ export class Game {
 
   get theme(): "light" | "dark" { return this.isDark ? "dark" : "light"; }
 
-  // Where the drawn content actually ends, so new shapes land clear of it.
   getContentBounds(): Bounds | null {
     if (this.existingShapes.length === 0) return null;
     return this.getPaddedBounds(this.existingShapes, 0);
@@ -721,8 +671,7 @@ export class Game {
     this.onZoomChange?.(this.zoom);
   }
 
-  // Eases toward a target instead of snapping, keeping the anchor point fixed
-  // so the canvas appears to zoom under the cursor.
+  // eases toward the target, keeping the anchor point under the cursor
   private zoomAnim: number | null = null;
 
   private glideZoom(target: number, anchorX: number, anchorY: number) {
@@ -731,7 +680,6 @@ export class Game {
 
     const step = () => {
       const diff = to - this.zoom;
-      // Close enough that another frame would not be visible.
       if (Math.abs(diff) < to * 0.001) {
         this.zoomAnim = null;
         this.zoomAbout(to, anchorX, anchorY);
@@ -758,8 +706,7 @@ export class Game {
   }
 
   private broadcastShapeUpdate(shape: Shape) {
-    // Every shape write routes through here, so this is the only place a version
-    // needs bumping. AI edits compare against it to spot concurrent changes.
+    // every shape write goes through here; ai edits use the version to spot conflicts
     shape.version = (shape.version ?? 0) + 1;
     this.socket.send(JSON.stringify({
       type: "board",
@@ -796,7 +743,7 @@ export class Game {
     this.socket.removeEventListener("message",    this.socketMsgHandler);
   }
 
-  // ── Rendering ─────────────────────────────────────────────────────────────
+  // rendering
   clearCanvas() {
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -809,9 +756,7 @@ export class Game {
     ctx.lineWidth   = 2;
     ctx.lineCap     = "round";
     ctx.lineJoin    = "round";
-    // A pending proposal reads like the landing page: dashed and in the accent
-    // colour until accepted, removals dashed red, changed shapes faint beneath
-    // their new version.
+    // pending proposal: dashed accent, removals dashed red, changed shapes faint beneath
     const accent = this.bgIsLight ? "#3b63d6" : "#7aa7f0";
     const dashed = (shape: Shape, color: string) => {
       ctx.save();
@@ -1018,11 +963,9 @@ export class Game {
     }
   }
 
-  // ── Selection overlay (marquee box, selection outline, resize handles) ─────
   private drawSelectionOverlay() {
     const ctx = this.ctx;
 
-    // Marquee-drag box only ever exists while the select tool is active.
     if (this.selectedTool === "select" && this.dragKind === "marquee" && this.marqueeStart && this.marqueeCurrent) {
       const x = Math.min(this.marqueeStart.x, this.marqueeCurrent.x);
       const y = Math.min(this.marqueeStart.y, this.marqueeCurrent.y);
@@ -1038,9 +981,7 @@ export class Game {
       ctx.restore();
     }
 
-    // The selection outline itself renders regardless of active tool — a shape you
-    // just drew stays visibly selected while you tweak its style, even before
-    // switching to the select tool.
+    // the outline renders regardless of tool so a fresh shape stays visibly selected
     if (this.selectedIds.size === 0) return;
     const selectedShapes = this.existingShapes.filter((s) => s.id && this.selectedIds.has(s.id));
     if (selectedShapes.length === 0) return;
@@ -1071,7 +1012,7 @@ export class Game {
     }
   }
 
-  // ── Shape geometry helpers (selection / move / resize) ──────────────────────
+  // geometry helpers
   private getBounds(shape: Shape): Bounds {
     switch (shape.type) {
       case "rect":
@@ -1236,7 +1177,6 @@ export class Game {
     this.canvas.style.cursor = "default";
   }
 
-  // Lazily loads (and caches) an image; redraws once it arrives.
   private getImage(url: string): HTMLImageElement {
     let img = this.imageCache.get(url);
     if (!img) {
@@ -1261,13 +1201,11 @@ export class Game {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
-  // ── Init ──────────────────────────────────────────────────────────────────
   async init() {
     const { shapes, tailLength, lastEventId } = await getExistingShape(this.roomId);
     this.existingShapes = shapes;
     this.clearCanvas();
-    // Compacted from the client because it already holds the materialised board;
-    // server-side would mean a second copy of the replay logic.
+    // compacted client-side since it already holds the materialised board
     if (tailLength >= SNAPSHOT_EVERY) this.sendSnapshot(lastEventId);
   }
 
@@ -1279,13 +1217,10 @@ export class Game {
     }));
   }
 
-  // ── Socket ────────────────────────────────────────────────────────────────
   private socketMsgHandler = (event: MessageEvent) => {
     const msg = JSON.parse(event.data);
     if (msg.type === "board_failed") {
-      // The server couldn't persist this operation (e.g. a cold Neon/DB connection
-      // timing out) and deliberately didn't broadcast it. It's already rendered
-      // locally, so surface this loudly rather than let it silently vanish on reload.
+      // already drawn locally but not saved or broadcast
       console.error(`[draw] a change to room ${msg.roomId} failed to save — it will not persist or sync to other clients.`);
       return;
     }
@@ -1329,7 +1264,7 @@ export class Game {
     this.socket.addEventListener("message", this.socketMsgHandler);
   }
 
-  // ── Mouse ─────────────────────────────────────────────────────────────────
+  // mouse
   pointerDownHandler = (e: PointerEvent) => {
     if (e.button !== 0) return;
     this.canvas.setPointerCapture?.(e.pointerId);
@@ -1339,7 +1274,7 @@ export class Game {
   mouseDownHandler = (e: MouseEvent) => {
     if (e.button !== 0) return;
 
-    // Using the canvas while a suggestion hangs there is a decision: drop it.
+    // using the canvas while a suggestion is pending discards it
     if (this.hasPreview() && this.selectedTool !== "hand") {
       this.requestDiscardPreview?.();
     }
@@ -1361,7 +1296,7 @@ export class Game {
     if (this.selectedTool === "select") {
       const c = this.toCanvas(e.clientX, e.clientY);
 
-      // 1) Resize handle? (only offered when exactly one, unlocked shape is selected)
+      // 1) resize handle, only when exactly one unlocked shape is selected
       if (this.selectedIds.size === 1) {
         const selected = this.existingShapes.find((s) => s.id && this.selectedIds.has(s.id));
         if (selected && !selected.locked) {
@@ -1378,14 +1313,12 @@ export class Game {
         }
       }
 
-      // 2) A shape under the pointer wins over the selection's box: clicking a
-      // shape that is not selected picks it (step 3), even inside the box.
+      // 2) a shape under the pointer beats the selection box
       const thr = 10 / this.zoom;
       const hit = [...this.existingShapes].reverse().find((s) => isPreciseHit(s, c.x, c.y, thr));
       const hitSelected = !!hit?.id && this.selectedIds.has(hit.id);
 
-      // Otherwise a press inside the current selection's bounds drags the group
-      // (skip if every selected shape is locked — nothing there could actually move)
+      // inside the selection bounds drags the group, unless every shape is locked
       if (this.selectedIds.size > 0 && (!hit || hitSelected) && !(hitSelected && e.shiftKey)) {
         const selectedShapes = this.existingShapes.filter((s) => s.id && this.selectedIds.has(s.id));
         const bounds = this.getPaddedBounds(selectedShapes);
@@ -1398,7 +1331,7 @@ export class Game {
         }
       }
 
-      // 3) Click directly on a shape → select it (shift = add/remove from selection)
+      // 3) click a shape to select it, shift toggles
 
       if (hit) {
         if (e.shiftKey) {
@@ -1416,7 +1349,7 @@ export class Game {
         return;
       }
 
-      // 4) Empty space → clear (unless shift) and start a marquee selection
+      // 4) empty space clears (unless shift) and starts a marquee
       if (!e.shiftKey) this.selectedIds.clear();
       this.dragKind = "marquee";
       this.marqueeStart = c;
@@ -1440,7 +1373,7 @@ export class Game {
     }
   };
 
-  // Videos open on double-click so a single click can select/move/resize them like any other shape.
+  // double-click opens videos so a single click can still select and move them
   dblClickHandler = (e: MouseEvent) => {
     if (this.selectedTool !== "select") return;
     const c = this.toCanvas(e.clientX, e.clientY);
@@ -1453,9 +1386,7 @@ export class Game {
     if (hit) this.onVideoOpen?.(hit);
   };
 
-  // Mice report hundreds of moves a second and every one redrew the whole
-  // board. While dragging or panning only the latest position matters, so the
-  // work runs once per frame; a release applies any position still waiting.
+  // moves are coalesced to one per frame; mouseup flushes any pending one
   private moveRaf = 0;
   private pendingMove: MouseEvent | null = null;
   mouseMoveHandler = (e: MouseEvent) => {
@@ -1488,7 +1419,6 @@ export class Game {
       return;
     }
 
-    // ── Selection drags (move / resize / marquee) ──
     if (this.dragKind !== "none") {
       const c = this.toCanvas(e.clientX, e.clientY);
 
@@ -1549,7 +1479,6 @@ export class Game {
     const w = c.x - this.startX;
     const h = c.y - this.startY;
 
-    // ── Eraser ──
     if (this.selectedTool === "eraser") {
       const thr = 20 / this.zoom;
       const toRemove = this.existingShapes.filter((s) => isNearShape(s, c.x, c.y, thr));
@@ -1566,7 +1495,6 @@ export class Game {
       return;
     }
 
-    // ── Pencil / highlighter preview ──
     if (this.selectedTool === "pencil" || this.selectedTool === "highlighter") {
       const isHighlighter = this.selectedTool === "highlighter";
       this.currentPencilPoints.push({ x: c.x, y: c.y });
@@ -1589,7 +1517,6 @@ export class Game {
       return;
     }
 
-    // ── Shape previews ──
     this.clearCanvas();
     this.withZoom(() => {
       const ctx = this.ctx;
@@ -1648,7 +1575,6 @@ export class Game {
       return;
     }
 
-    // ── Finalize selection drags ──
     if (this.dragKind !== "none") {
       const c = this.toCanvas(e.clientX, e.clientY);
 
@@ -1711,7 +1637,6 @@ export class Game {
     const w = c.x - this.startX;
     const h = c.y - this.startY;
 
-    // ── Flush eraser ──
     if (this.selectedTool === "eraser") {
       if (this.pendingErasedIds.size > 0) {
         const ids = [...this.pendingErasedIds];
@@ -1766,9 +1691,7 @@ export class Game {
 
     if (shape) {
       this.addShape(shape);
-      // After a box, ellipse, diamond, arrow or line the tool
-      // goes back to selection with the new shape selected, so it can be moved
-      // or resized straight away. Freehand tools stay on for the next stroke.
+      // boxes, ellipses, diamonds, arrows and lines drop back to select; freehand stays on
       if (["rect", "ellipse", "diamond", "arrow", "line"].includes(shape.type)) this.onInsert?.();
     } else this.clearCanvas();
   };
@@ -1779,8 +1702,7 @@ export class Game {
       const r = this.canvas.getBoundingClientRect();
       const mx = e.clientX - r.left;
       const my = e.clientY - r.top;
-      // Trackpads send many small deltas; scale by magnitude so one physical
-      // gesture does not fire dozens of equal steps.
+      // trackpads send many small deltas, scale by magnitude
       const intensity = Math.min(Math.abs(e.deltaY), 50) / 50;
       const factor = e.deltaY < 0 ? 1 + 0.35 * intensity : 1 - 0.3 * intensity;
       this.zoomAbout(this.zoom * factor, mx, my);
@@ -1792,9 +1714,7 @@ export class Game {
   };
 
   initMouseHandlers() {
-    // Pointer events, captured on press: a drag that leaves the canvas (over the
-    // toolbar or a panel) still ends where it is released, and touch and pen
-    // drag like a mouse. Mouse-only listeners on the canvas lost the release.
+    // pointer capture so drags that leave the canvas still end, and touch/pen work too
     this.canvas.addEventListener("pointerdown",   this.pointerDownHandler);
     this.canvas.addEventListener("pointerup",     this.mouseUpHandler);
     this.canvas.addEventListener("pointercancel", this.mouseUpHandler);
@@ -1803,7 +1723,7 @@ export class Game {
   }
 }
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
+// helpers
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace("#", "");
   const full  = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
@@ -1835,8 +1755,7 @@ function isNearDiamondOutline(x: number, y: number, dx: number, dy: number, w: n
   return edges.some(([a, b]) => segDist(x, y, a.x, a.y, b.x, b.y) <= thr);
 }
 
-// Approximates "near the ellipse's boundary ring" (not just inside it) using the
-// normalized radius — good enough for click precision, not pixel-perfect geometry.
+// near the ellipse ring, not just inside it; close enough for clicking
 function isNearEllipseOutline(x: number, y: number, cx: number, cy: number, rx: number, ry: number, thr: number): boolean {
   const ndx = (x - cx) / Math.max(1e-6, rx);
   const ndy = (y - cy) / Math.max(1e-6, ry);
@@ -1845,9 +1764,7 @@ function isNearEllipseOutline(x: number, y: number, cx: number, cy: number, rx: 
   return Math.abs(normalizedDist - 1) <= tolerance;
 }
 
-// Precise hit test used for click-to-select: unfilled closed shapes are only
-// clickable near their actual outline, not anywhere in their (empty) bounding box —
-// otherwise a large unfilled shape "swallows" clicks meant for a smaller shape nested inside it.
+// unfilled closed shapes only hit near their outline, so they don't swallow nested shapes
 function isPreciseHit(shape: Shape, x: number, y: number, thr: number): boolean {
   switch (shape.type) {
     case "rect":

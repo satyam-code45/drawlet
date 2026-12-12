@@ -49,7 +49,7 @@ test("one label is not claimed by two boxes", () => {
 
 test("a folded label keeps its own alias so it can be edited", () => {
   const v = serializeBoard([rect("a", 0, 0), text("t", 20, 40, "API Gateway")]);
-  // Without this the model can only target the box, which holds no text.
+  // without this the model can only target the box, which holds no text
   assert.equal(v.byAlias.get("n1L")?.id, "t");
   assert.equal(v.labelOf.get("n1")?.id, "t");
 });

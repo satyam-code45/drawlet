@@ -28,7 +28,7 @@ auth.post("/sign-in", async (req, res) => {
 
   const user = await prismaClient.user.findUnique({ where: { email: parsed.data.email } });
   const valid = user ? await bcrypt.compare(parsed.data.password, user.password) : false;
-  // Same message either way, so sign-in doesn't reveal which emails exist.
+  // same message either way so sign-in doesn't reveal which emails exist
   if (!user || !valid) return void res.status(401).json({ message: "Incorrect email or password!" });
 
   return void res.json({ token: signToken(user.id, user.password), name: user.name, userId: user.id });
@@ -65,7 +65,7 @@ auth.post("/forgot-password", async (req, res) => {
   }
 
   const dev = process.env.NODE_ENV !== "production";
-  // Never build the link from the Host header: a caller could point it at their own site.
+  // never build the link from the Host header, a caller could point it elsewhere
   const appUrl = process.env.APP_URL ?? (dev ? "http://localhost:3001" : undefined);
   if (!appUrl || (!process.env.SMTP_ADDR && !dev)) {
     return void res.status(503).json({ message: "Password reset by email is not set up on this server yet." });
@@ -101,7 +101,7 @@ auth.post("/reset-password", async (req, res) => {
   const user = claim && (await prismaClient.user.findUnique({ where: { email: claim.email } }));
   if (!claim || !user || !claim.fresh(user.password)) return void res.status(400).json(RESET_EXPIRED);
 
-  // Matching on the old hash makes the link single-use even under concurrent requests.
+  // matching on the old hash keeps the link single-use under concurrent requests
   const { count } = await prismaClient.user.updateMany({
     where: { id: user.id, password: user.password },
     data: { password: await bcrypt.hash(newPassword, 10) },

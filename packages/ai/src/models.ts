@@ -1,6 +1,6 @@
 export type AITask = "diagram" | "evaluate" | "edit" | "chat";
 
-// USD per 1M tokens, from developers.openai.com/api/docs/pricing (Sept 2026).
+// usd per 1M tokens
 export const PRICES: Record<string, { in: number; out: number }> = {
   "gpt-5-nano": { in: 0.05, out: 0.4 },
   "gpt-4.1-nano": { in: 0.1, out: 0.4 },
@@ -14,8 +14,7 @@ export const PRICES: Record<string, { in: number; out: number }> = {
   "gpt-6-astra": { in: 10, out: 50 },
 };
 
-// Production tiers: reasoning-shaped tasks pay for the stronger model,
-// formatting-shaped ones do not. Dev overrides these to gpt-5-nano via env.
+// stronger model for reasoning tasks only; dev overrides via env
 const DEFAULTS: Record<AITask, string> = {
   diagram: "gpt-5.6-luna",
   evaluate: "gpt-5.6-terra",

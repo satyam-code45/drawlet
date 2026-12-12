@@ -30,8 +30,7 @@ test("malformed events are skipped, not fatal", () => {
   assert.deepEqual(replayEvents(["{{{", rect("a")]).map((s) => s.id), ["a"]);
 });
 
-// The correctness proof for compaction: snapshotting at any point and replaying
-// the rest must land on the same board as replaying everything.
+// snapshotting at any point then replaying the rest must match a full replay
 test("snapshot plus tail equals a full replay", () => {
   const log = [
     rect("a", 1), rect("b", 2), rect("a", 3),

@@ -68,7 +68,7 @@ async function callOpenAI<T>(req: GenerateRequest<T>, model: string): Promise<AI
   };
 }
 
-// Structured JSON out, against a Zod schema. Every AI feature goes through here.
+// structured json out, validated against a zod schema
 export async function generate<T>(req: GenerateRequest<T>): Promise<AIResult<T>> {
   const provider = process.env.AI_PROVIDER ?? "openai";
   if (provider !== "openai") throw new AIError("unknown", `Unsupported AI_PROVIDER: ${provider}`);
@@ -83,7 +83,7 @@ export async function generate<T>(req: GenerateRequest<T>): Promise<AIResult<T>>
       } catch (err) {
         last = classify(err);
         if (!RETRYABLE.includes(last.kind)) throw last;
-        // Full jitter: spreads retries out instead of synchronising every client.
+        // full jitter so retries don't synchronise
         if (attempt < MAX_ATTEMPTS) await sleep(Math.random() * 2 ** attempt * 250);
       }
     }
@@ -92,7 +92,7 @@ export async function generate<T>(req: GenerateRequest<T>): Promise<AIResult<T>>
   throw last ?? new AIError("unknown", "AI request failed.");
 }
 
-// Cheapest authenticated call there is, so a key is never stored unverified.
+// cheapest authenticated call, so a key is never stored unverified
 export async function validateKey(apiKey: string): Promise<{ ok: true } | { ok: false; kind: string; message: string }> {
   try {
     await new OpenAI({ apiKey }).models.list();
@@ -103,8 +103,7 @@ export async function validateKey(apiKey: string): Promise<{ ok: true } | { ok: 
   }
 }
 
-// Plain text, not structured: a chat reply is prose, and forcing a schema on it
-// only makes the model worse at conversation.
+// plain text, a chat reply is prose
 export async function* streamText(req: {
   task: AITask;
   system: string;

@@ -3,9 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Trash2, Undo2 } from "lucide-react";
 
-// A real little canvas on the landing: the pencil, four pens, undo and clear.
-// Strokes are kept as points and redrawn, the same way the app keeps history.
-
 const PENS = [
   { name: "Ink", color: "currentColor" },
   { name: "Orange", color: "#d9480f" },
@@ -52,7 +49,7 @@ export default function TryPencil() {
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(c);
-    // Repaint the ink colour when the theme flips.
+    // repaint the ink colour when the theme flips
     const mo = new MutationObserver(redraw);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     return () => {

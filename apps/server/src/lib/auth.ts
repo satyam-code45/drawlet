@@ -7,7 +7,7 @@ if (process.env.NODE_ENV === "production" && !process.env.JWT_SECRET) {
 }
 export const JWT_SECRET = process.env.JWT_SECRET ?? "dev-secret";
 
-// Tokens carry a fingerprint of the password hash, so a password change signs out every session.
+// tokens carry a password fingerprint so a password change signs everyone out
 const fingerprint = (passwordHash: string) =>
   createHash("sha256").update(passwordHash).digest("base64url").slice(0, 16);
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 const MAX_TIMEOUT = 2_147_483_647;
 
-// Mirrors the delay choice in index.ts armExpiry().
+// mirrors the delay choice in armExpiry() in realtime.ts
 const delayFor = (ms: number) => Math.min(ms, MAX_TIMEOUT);
 
 test("a 30-day token does not overflow setTimeout", () => {

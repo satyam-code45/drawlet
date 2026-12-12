@@ -3,9 +3,7 @@
 import { useState } from "react";
 import { arrowHead, sketchLine, sketchRect } from "./HeroBoard";
 
-// What asking looks like: the assistant's three jobs on one small board.
-// The examples are illustrations; the three kinds of answer are the real ones
-// (it draws, it reviews, it proposes an edit you accept or dismiss).
+// examples are illustrative, the three answer kinds (draw, review, edit) are real
 
 type Mode = "draw" | "review" | "edit";
 
@@ -52,7 +50,7 @@ const d = (ms: number) => ({ animationDelay: `${ms}ms` });
 export default function AskTheBoard() {
   const [mode, setMode] = useState<Mode>("draw");
   const current = MODES.find((m) => m.id === mode)!;
-  // Drawing animates the diagram in; the other modes start from it already there.
+  // draw animates the diagram in, the other modes start with it there
   const drawing = mode === "draw";
 
   return (
@@ -79,7 +77,6 @@ export default function AskTheBoard() {
       </div>
 
       <div id="ask-panel" role="tabpanel" className="overflow-hidden rounded-2xl border border-border bg-card">
-        {/* The message as it appears in the room's chat. */}
         <div className="flex items-start gap-3 border-b border-border p-4" key={`q-${mode}`}>
           <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground text-xs text-background" aria-hidden="true">
             Y

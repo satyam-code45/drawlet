@@ -5,8 +5,7 @@ const LABEL_SIZE = 16;
 const TITLE_SIZE = 28;
 const LINE_HEIGHT = 20;
 
-// No canvas here so this stays pure and testable; 0.55em is close enough for
-// centring that a few pixels of drift is invisible.
+// 0.55em per char is close enough for centring, keeps this pure without a canvas
 const textWidth = (text: string, fontSize: number) => text.length * fontSize * 0.55;
 
 export function wrapLabel(text: string, boxWidth: number): string[] {
@@ -27,17 +26,14 @@ export function wrapLabel(text: string, boxWidth: number): string[] {
   return lines.slice(0, 3);
 }
 
-// Attach to the facing edges rather than centre-to-centre, or arrows cut
-// straight through their own boxes. The axis is the one with the wider gap
-// between the boxes; where they overlap on the other axis the arrow runs
-// straight through the middle of that overlap.
+// attach to facing edges so arrows don't cut through their own boxes
 type Rect = Pick<DiagramNode, "x" | "y" | "width" | "height">;
 export function anchorPoints(from: Rect, to: Rect, o: { x: number; y: number }) {
   const f = { l: o.x + from.x, t: o.y + from.y, r: o.x + from.x + from.width, b: o.y + from.y + from.height };
   const t = { l: o.x + to.x, t: o.y + to.y, r: o.x + to.x + to.width, b: o.y + to.y + to.height };
   const hGap = Math.max(t.l - f.r, f.l - t.r);
   const vGap = Math.max(t.t - f.b, f.t - t.b);
-  // Shared span on one axis, or each box's own centre when they share none.
+  // shared span on one axis, or each box's own centre when there's none
   const along = (a1: number, a2: number, b1: number, b2: number) => {
     const lo = Math.max(a1, b1), hi = Math.min(a2, b2);
     return lo <= hi ? [(lo + hi) / 2, (lo + hi) / 2] : [(a1 + a2) / 2, (b1 + b2) / 2];
@@ -58,9 +54,7 @@ export function compileDiagram(
   diagram: Diagram,
   origin: { x: number; y: number },
 ): Shape[] {
-  // No colour and no fill on anything the assistant draws: the renderer then
-  // uses the board's own ink (white on dark, black on light), so labels can
-  // never vanish into a fill, and the drawing follows a theme switch.
+  // no colour or fill, so labels use the board's ink and follow theme switches
   const shapes: Shape[] = [];
 
   if (diagram.title) {
@@ -79,7 +73,7 @@ export function compileDiagram(
     const { width, height } = node;
 
     if (node.type === "ellipse") {
-      // The model emits a top-left box; our ellipse is centre-based.
+      // the model gives a top-left box, our ellipse is centre-based
       shapes.push({
         type: "ellipse",
         centerX: x + width / 2,
@@ -96,8 +90,7 @@ export function compileDiagram(
       });
     }
 
-    // One text shape per line: the renderer uses a single fillText, so it has
-    // no newline handling and no textAlign.
+    // one text shape per line, the renderer has no newline handling
     const lines = wrapLabel(node.label, width);
     const blockTop = y + (height - lines.length * LINE_HEIGHT) / 2 + LABEL_SIZE;
     lines.forEach((line, i) => {

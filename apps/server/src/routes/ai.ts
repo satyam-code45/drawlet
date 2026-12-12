@@ -25,7 +25,7 @@ function aiFailure(res: Response, err: unknown, event: string, fallback: string)
   res.status(status).json({ message: e?.message ?? fallback });
 }
 
-// The assistant checks room access itself; every other AI route just needs a login.
+// the assistant checks room access itself, other ai routes just need a login
 ai.use(async (req, res, next) => {
   if (req.path === "/assistant") return next();
   const userId = await getUserId(req);
@@ -47,7 +47,7 @@ ai.post("/assistant", async (req, res) => {
   const history = await recentTurns(room);
 
   try {
-    // A cheap routing call first keeps each specialised prompt small.
+    // a cheap routing call keeps each specialised prompt small
     const { result: routed } = await callAI({
       userId, task: "chat", system: INTENT_SYSTEM,
       user: `Board:\n${boardView}\n\nRecent turns:\n${history || "(none)"}\n\nMessage: ${text.trim()}`,

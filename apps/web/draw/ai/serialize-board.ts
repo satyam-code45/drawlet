@@ -3,8 +3,7 @@ import type { Shape } from "..";
 export type BoardView = {
   text: string;
   byAlias: Map<string, Shape>;
-  // Box alias -> the text shape drawn inside it, so a request to retitle a box
-  // can be redirected to the shape that actually holds the words.
+  // box alias -> text shape inside it, so retitling a box edits the right shape
   labelOf: Map<string, Shape>;
 };
 
@@ -23,15 +22,14 @@ const boxOf = (s: Shape): Box | null => {
 const inside = (b: Box, x: number, y: number) =>
   x >= b.x && x <= b.x + b.width && y >= b.y - 20 && y <= b.y + b.height;
 
-// A compact semantic view, not raw JSON: roughly a tenth of the tokens and the
-// model reads it as a diagram rather than a scene graph.
+// compact text view, about a tenth of the tokens of raw json
 export function serializeBoard(shapes: Shape[], limit = 60): BoardView {
   const byAlias = new Map<string, Shape>();
   const labelOf = new Map<string, Shape>();
   const boxes = shapes.filter((s) => boxOf(s)).slice(0, limit);
   const texts = shapes.filter((s) => s.type === "text") as Extract<Shape, { type: "text" }>[];
 
-  // Fold a text shape into the box it sits in so the model sees a labelled node.
+  // fold text into the box it sits in so the model sees a labelled node
   const claimed = new Set<Shape>();
   const labelFor = (s: Shape, alias: string) => {
     const b = boxOf(s)!;
@@ -71,13 +69,11 @@ export function serializeBoard(shapes: Shape[], limit = 60): BoardView {
     lines.push(`${alias} text "${t.text}" at (${Math.round(t.x)},${Math.round(t.y)}) v${t.version ?? 0}`);
   });
 
-  // Freehand strokes and legacy circles: listed so "clear the board" can
-  // remove them too, which it could not when the model never saw them.
+  // freehand strokes and legacy circles, listed so "clear the board" can remove them
   const strokes = shapes.filter((s) => s.type === "pencil" || s.type === "highlighter" || s.type === "circle");
   strokes.slice(0, limit).forEach((s, i) => {
     const alias = `s${i + 1}`;
     byAlias.set(alias, s);
-    // The box it covers, top-left plus size, like every other line.
     const xs = s.type === "circle" ? [s.centerX - s.radius, s.centerX + s.radius] : s.points.map((q) => q.x);
     const ys = s.type === "circle" ? [s.centerY - s.radius, s.centerY + s.radius] : s.points.map((q) => q.y);
     const x0 = Math.min(...xs, Infinity), y0 = Math.min(...ys, Infinity);
@@ -86,8 +82,7 @@ export function serializeBoard(shapes: Shape[], limit = 60): BoardView {
   });
 
   if (lines.length === 0) return { text: "(the board is empty)", byAlias, labelOf };
-  // The extent of everything listed, so new work can go in clear space and
-  // edits can be placed relative to what is there.
+  // extent of everything, so new work can go in clear space
   const nums = lines.flatMap((l) => [...l.matchAll(/\((-?\d+),(-?\d+)\)(?: (\d+)x(\d+))?/g)]
     .flatMap((m) => [[+m[1]!, +m[2]!], [+m[1]! + +(m[3] ?? 0), +m[2]! + +(m[4] ?? 0)]]));
   const minX = Math.min(...nums.map((n) => n[0]!)), minY = Math.min(...nums.map((n) => n[1]!));

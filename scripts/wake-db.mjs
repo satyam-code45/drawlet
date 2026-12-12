@@ -1,14 +1,4 @@
-/**
- * Wake the Neon Postgres before `turbo run dev` starts.
- *
- * Neon's free tier suspends the compute when idle. The first connection wakes it,
- * but that connection usually times out first — so the app boots against a dead
- * database and every sign-in fails with an error that looks unrelated.
- *
- * This runs as `predev`, retries until Postgres answers, and reports clearly.
- * A failure here is a warning, not a hard stop: the frontend is still worth
- * looking at even if the database is down.
- */
+// wakes the neon db before dev; a failure warns rather than blocking the frontend
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";

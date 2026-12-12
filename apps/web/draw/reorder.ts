@@ -2,7 +2,7 @@ import type { Shape } from ".";
 
 export type Where = "front" | "back" | "forward" | "backward";
 
-// Array order is paint order, so z-order is just a move within the array.
+// array order is paint order
 export function reorder(shapes: Shape[], selected: Set<string>, where: Where): Shape[] {
   const isPicked = (s: Shape) => Boolean(s.id && selected.has(s.id));
   const picked = shapes.filter(isPicked);
@@ -13,7 +13,7 @@ export function reorder(shapes: Shape[], selected: Set<string>, where: Where): S
 
   const next = [...shapes];
   const step = where === "forward" ? 1 : -1;
-  // Walk from the edge we are moving toward, or shapes swap past each other.
+  // walk from the edge we move toward, or shapes swap past each other
   const indices = next.map((s, i) => (isPicked(s) ? i : -1)).filter((i) => i >= 0);
   for (const i of step > 0 ? [...indices].reverse() : indices) {
     const j = i + step;

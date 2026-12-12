@@ -7,7 +7,7 @@ export const EvaluationSchema = z.object({
     category: z.enum(["scalability", "reliability", "security", "cost", "clarity", "correctness"]),
     title: z.string(),
     detail: z.string(),
-    // Aliases from the serialised board, not raw shape ids.
+    // aliases from the serialised board, not raw shape ids
     refs: z.array(z.string()),
     suggestion: z.string(),
   })),
@@ -15,8 +15,7 @@ export const EvaluationSchema = z.object({
 
 export type Evaluation = z.infer<typeof EvaluationSchema>;
 
-// Only fields a model is allowed to touch. Anything else, including id and
-// type, is stripped before the diff is ever shown to the user.
+// the only fields a model may touch; id, type and the rest are stripped
 export const EDITABLE_FIELDS = ["x", "y", "width", "height", "text", "color", "fillColor", "strokeWidth", "fontSize"] as const;
 
 export const EditDiffSchema = z.object({

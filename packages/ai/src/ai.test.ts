@@ -36,7 +36,7 @@ test("only transient kinds retry", () => {
 test("AIError is recognised structurally, not by instanceof", async () => {
   const { AIError, isAIError } = await import("./errors.ts");
   const err = new AIError("rate_limit", "slow down");
-  // Same shape crossing a module boundary, where instanceof would fail.
+  // same shape across a module boundary, where instanceof would fail
   const copy = Object.assign(Object.create(Object.getPrototypeOf({})), {
     name: "AIError", kind: "rate_limit", message: "slow down",
   });

@@ -19,7 +19,7 @@ type Turn = {
   streaming?: boolean;
   diagram?: { title: string; nodes: number; centre: { x: number; y: number } };
   proposedShapes?: Shape[];
-  // Placing it removes everything already on the board ("clear and draw X").
+  // placing it replaces everything already on the board
   clearFirst?: boolean;
   findings?: Finding[];
   changes?: Change[];
@@ -49,8 +49,7 @@ const auth = (roomId: string) => ({
   "content-type": "application/json",
 });
 
-// The room broadcast includes the sender, so our own message came back and
-// rendered a second time under our real name.
+// the room broadcast includes the sender, so skip our own messages
 const myUserId = (): string | null => {
   try {
     const t = localStorage.getItem("token");
@@ -60,10 +59,10 @@ const myUserId = (): string | null => {
   }
 };
 
-// Place new work below what is already drawn rather than over the top of it.
+// place new work below what is already drawn
 function placeBelow(game: Game, spanX: number, spanY: number, replacing = false) {
   const b = game.getContentBounds();
-  // Replacing the board: take the old drawing's place rather than going below it.
+  // replacing the board: take the old drawing's place
   if (b && replacing) return { x: b.minX, y: b.minY };
   const view = game.getViewportCenter();
   if (!b) return { x: view.x - spanX / 2, y: view.y - spanY / 2 };
@@ -79,10 +78,7 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
   useEffect(() => {
     fetch(`${API_URL}/rooms/${roomId}/messages`, { headers: auth(roomId) })
       .then((r) => r.json())
-      // History goes in front of whatever was said while it loaded; replacing
-      // the thread wiped a message sent, or a reply received, in those seconds.
-      // A local turn the server already saved arrives in the history too, so it
-      // is dropped rather than shown twice.
+      // history goes before anything said while it loaded; saved local turns are deduped
       .then((b) => {
         const history: Turn[] = (b.messages ?? []).map(fromRow);
         const ids = new Set(history.map((t) => t.id));
@@ -92,7 +88,6 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
       .catch(() => {});
   }, [roomId]);
 
-  // Messages from other people in the room arrive over the socket.
   const onEvent = useCallback((msg: Record<string, unknown>) => {
     if (msg.type !== "chat_message") return;
     if (msg.userId && msg.userId === myUserId()) return;
@@ -100,8 +95,7 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
   }, []);
   useEffect(() => { if (game) game.onChat = onEvent; }, [game, onEvent]);
 
-  // The canvas banner and its shortcuts resolve the same pending turn the
-  // panel shows, so both routes agree.
+  // the canvas banner resolves the same pending turn as the panel
   useEffect(() => {
     if (!game) return;
     const pendingId = () => turns.find((t) => t.pending && (t.proposedShapes || t.changes))?.id;
@@ -141,7 +135,7 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
         const origin = placeBelow(game, spanX, spanY, body.clearFirst === true);
         const shapes = compileDiagram(body.diagram, origin);
 
-        // Show it in place first; nothing is committed until they say so.
+        // preview first, nothing is committed until accepted
         game.setPreview(shapes, {
           label: body.clearFirst === true ? `Replace the board with “${body.diagram.title}”.` : `Add “${body.diagram.title}”.`,
           remove: body.clearFirst === true ? game.existingShapes.map((s) => s.id).filter((id): id is string => !!id) : [],
@@ -162,7 +156,6 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
       } else if (body.action === "edit") {
         const classified = classifyDiff(body.diff, board.byAlias, game.existingShapes, board.labelOf);
         const live = classified.filter((c) => c.status === "applicable");
-        // Changed shapes are previewed as their new version over a faint copy of the old.
         const changedIds = [...new Set(live.filter((c) => c.kind === "modify").map((c) => (c as { id: string }).id))];
         const changed = changedIds.flatMap((id) => {
           const base = game.existingShapes.find((s) => s.id === id);
@@ -189,14 +182,12 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
     }
   };
 
-  // The board changes happen here, outside the state update: React may run an
-  // updater during render (and twice in dev), and changing the canvas from
-  // inside one updates another component mid-render.
+  // canvas changes stay outside the state updater, react may run it during render or twice
   const resolve = (id: string | number, accept: boolean) => {
     const t = turns.find((x) => x.id === id);
     if (!t) return;
     if (accept && game && t.proposedShapes) {
-      // One diff, so a single undo brings the old board back.
+      // one diff, so a single undo restores the old board
       if (t.clearFirst) {
         game.applyDiff({ add: t.proposedShapes, modify: [], removeIds: game.existingShapes.map((s) => s.id).filter((id): id is string => !!id) });
       } else game.addShapes(t.proposedShapes);
@@ -425,13 +416,12 @@ function fromRow(m: {
     who: m.kind === "ai" ? "ai" : mine ? "you" : "them",
     name: m.kind === "ai" ? "Assistant" : mine ? "You" : m.name,
     text: m.text,
-    // Findings were stored with the turn, so a reload keeps them as findings.
+    // findings are stored with the turn so a reload keeps them
     findings: m.meta?.findings,
   };
 }
 
-// The model writes "- item" lists and **bold**; rendering them raw looked like
-// a wall of text. Not a markdown parser, just these two.
+// the model writes "- item" lists and **bold**; just those two, not a markdown parser
 function RichText({ value }: { value: string }) {
   const bold = (line: string) =>
     line.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
