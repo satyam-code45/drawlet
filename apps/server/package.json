@@ -1,0 +1,37 @@
+{
+  "name": "@drawlet/server",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node20 --outfile=dist/index.js --external:ws --external:@prisma/client --external:jsonwebtoken --external:bcrypt --external:nodemailer --external:ioredis --external:express",
+    "start": "node dist/index.js",
+    "dev": "dotenv -e ../../.env -- tsx watch src/index.ts",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@repo/db": "workspace:*",
+    "jsonwebtoken": "^9.0.2",
+    "ws": "^8.18.3",
+    "ioredis": "^5.4.1",
+    "@repo/ai": "workspace:*",
+    "bcrypt": "^6.0.0",
+    "nodemailer": "^10.6.6",
+    "@repo/common": "workspace:*",
+    "zod": "^4.0.13",
+    "express": "^5.1.0",
+    "cors": "^2.8.5"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@types/ws": "^8.18.1",
+    "esbuild": "^0.28.1",
+    "tsx": "^4.19.2",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/bcrypt": "^6.0.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/node": "^20",
+    "dotenv-cli": "^8.0.0",
+    "@types/express": "^5.0.3",
+    "@types/cors": "^2.8.19"
+  }
+}

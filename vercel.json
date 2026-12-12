@@ -1,5 +1,5 @@
 {
   "framework": "nextjs",
   "installCommand": "pnpm install",
-  "buildCommand": "pnpm --filter=excalidraw-frontend build"
+  "buildCommand": "pnpm --filter=@drawlet/web build"
 }

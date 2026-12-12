@@ -1,27 +1,41 @@
 services:
   - type: web
-    name: sketchblade-ws
+    name: drawlet-server
     runtime: node
     region: oregon
     plan: free
     rootDir: .
-    buildCommand: npm install -g pnpm && pnpm install && pnpm --filter=ws-backend build
-    startCommand: node apps/ws-backend/dist/index.js
+    buildCommand: npm install -g pnpm && pnpm install && pnpm --filter=@drawlet/server build
+    startCommand: node apps/server/dist/index.js
     healthCheckPath: /health
     envVars:
-      # Append &connection_limit=5 to the Neon URL — the default pool of 21 is
-      # shared with the frontend and runs out under load.
+      - key: NODE_ENV
+        value: production
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
         sync: false
-      # Needed for @ai in room chat, and to decrypt a user's own key.
+      - key: WEB_ORIGIN
+        sync: false
+      - key: APP_URL
+        sync: false
       - key: OPENAI_API_KEY
         sync: false
       - key: AI_KEY_ENCRYPTION_KEY
         sync: false
-      # Optional: unset means single instance, which is correct on one dyno.
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: SMTP_ADDR
+        sync: false
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
       - key: REDIS_URL
         sync: false
-      - key: NODE_ENV
-        value: production
