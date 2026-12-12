@@ -1,191 +1,94 @@
-# SketchBlade - Collaborative Drawing Platform
+# Drawlet
 
-A real-time collaborative drawing platform inspired by Excalidraw, built with modern web technologies. Users can create rooms and draw together in real-time with multiple drawing tools.
+A shared whiteboard with an assistant that draws. Make a room, send the code to a friend, and sketch together in real time. Ask the assistant for a system diagram and it lays one out on the board for you to accept or tweak.
 
 ## Features
 
-- **Real-time Collaboration**: Multiple users can draw simultaneously in the same room
-- **Drawing Tools**: Rectangle, ellipse, diamond, arrow, line, pencil, highlighter, text, and eraser
-- **Style Controls**: Custom stroke/text color, adjustable text font size, and a customizable canvas background color
-- **Media Insert**: Drop images and videos onto the canvas (uploaded to Cloudinary via signed, server-authorized uploads)
-- **Zoom and Pan**: Navigate large canvases with smooth zoom and pan controls
-- **Undo / Redo**: Full undo/redo history that persists to the database via WebSocket
-- **Room-based Sessions**: Create and join rooms with unique slugs and optional passwords
-- **User Authentication**: Sign up, sign in, forgot password, and change password flows
-- **Presence**: See who else is currently in the room
-- **Resilient Connect Flow**: Polls the realtime server's health before joining a room, so a cold-started free-tier backend shows a clear "waking up" message instead of an endless spinner
+- Live drawing in rooms, with presence and optional room passwords
+- Shapes, arrows, freehand pencil and highlighter, text, eraser, images and video
+- Zoom, pan, undo and redo, all saved so a reload gets the same board back
+- Assistant that draws diagrams, reviews the board and proposes edits you approve
+- Room chat with `@ai` mentions streamed to everyone in the room
+- Bring your own OpenAI key (stored encrypted) or use the free daily allowance
+- Sign up, sign in, change password and reset by email
 
-## Tech Stack
+## Stack
 
-- **Frontend**: Next.js 15 (App Router), TypeScript, Tailwind CSS v4
-- **REST API**: Next.js API Routes (co-located with the frontend)
-- **Real-time**: Node.js WebSocket server (`ws` library)
-- **Database**: Prisma 6 + Neon PostgreSQL
-- **Media**: Cloudinary (signed uploads for images/videos)
-- **Auth**: JWT + bcrypt
-- **Monorepo**: Turborepo, pnpm workspaces
-- **Deployment**: Vercel (frontend), Render (WS backend)
+| Part | Tech |
+| --- | --- |
+| Web | Next.js 15, React 19, Tailwind CSS 4 |
+| Server | Node.js, Express 5, `ws` |
+| Database | PostgreSQL with Prisma |
+| AI | OpenAI with structured outputs |
+| Uploads | Cloudinary signed uploads |
+| Scaling | Redis pub/sub between server instances (optional) |
+| Repo | pnpm workspaces and Turborepo |
 
-## Project Structure
+## Layout
 
 ```
-sketchblade/
-├── apps/
-│   ├── excalidraw-frontend/   # Next.js 15 app — UI and all REST API routes
-│   └── ws-backend/            # Node.js WebSocket server (real-time sync)
-└── packages/
-    ├── db/                    # Prisma schema + Neon PostgreSQL client (@repo/db)
-    ├── common/                # Shared Zod schemas (@repo/common)
-    ├── backend-common/        # JWT_SECRET config (@repo/backend-common)
-    ├── typescript-config/     # Shared tsconfig bases
-    └── eslint-config/         # Shared ESLint config
+apps/
+  web/       Next.js app, UI only
+  server/    REST API and the live canvas socket, one Node process
+packages/
+  ai/        prompts, schemas, model calls, key encryption
+  common/    request validation shared by web and server
+  db/        Prisma schema, migrations and client
+  eslint-config/  typescript-config/
 ```
 
-## Architecture
+```
+ browser ──HTTP──▶ apps/server ──▶ PostgreSQL
+    │                  ▲
+    └──WebSocket───────┘   (Redis fan-out when more than one instance)
+```
 
+The web app only renders. Every read and write goes through `apps/server`, which owns the database, auth, AI calls and the socket.
+
+## Running locally
+
+You need Node 20+, pnpm 9 and a PostgreSQL database.
+
+```bash
+git clone https://github.com/satyam-code45/drawlet.git
+cd drawlet
+cp .env.example .env        # fill in DATABASE_URL and JWT_SECRET at least
+pnpm install
+pnpm db:migrate
+pnpm dev
 ```
-┌──────────────────────────┐         ┌──────────────────────┐
-│  excalidraw-frontend     │         │  ws-backend          │
-│  (Next.js 15)            │         │  (Node.js / ws)      │
-│                          │         │                      │
-│  - Drawing canvas        │◄───WS──►│  - Drawing events    │
-│  - Drawing tools         │         │  - Undo / redo sync  │
-│  - Zoom / pan            │         │  - Presence          │
-│  - REST API routes       │         │  - Chat events       │
-└──────────────────────────┘         └──────────────────────┘
-            │                                    │
-            └────────────────┬───────────────────┘
-                             │
-                  ┌──────────────────┐
-                  │  Neon PostgreSQL  │
-                  │  (via Prisma)     │
-                  │                  │
-                  │  - Users          │
-                  │  - Rooms          │
-                  │  - Drawings       │
-                  │  - Chats          │
-                  └──────────────────┘
+
+Web runs on http://localhost:3001 and the server on http://localhost:8080.
+
+Checks:
+
+```bash
+pnpm test          # unit tests across web, server and packages
+pnpm check-types
+pnpm lint
 ```
+
+## Deploying
+
+- **Web on Vercel.** `vercel.json` builds `@drawlet/web`. Set `NEXT_PUBLIC_SERVER_URL` to the server's URL.
+- **Server on Render.** `render.yaml` builds `@drawlet/server` and starts `apps/server/dist/index.js`. Set the variables listed there, with `WEB_ORIGIN` set to the web app's URL so CORS allows it.
 
 ## Measured limits
 
-Run against one `ws-backend` instance on a laptop, Neon as the database, Redis fan-out on:
+One server instance on a laptop, Neon as the database, Redis fan-out on:
 
 ```
 60 sockets across 5 rooms, 15s
 sent 295 | delivered 3540 | failed sockets 0
 broadcast latency  p50 299ms  p95 1085ms  p99 1369ms
-throughput 19.7 msg/s in, 236 msg/s out
 ```
 
-The bottleneck is **not** fan-out — it is the synchronous database write. Every board
-event is persisted before it is broadcast, so latency tracks the Neon round trip rather
-than the number of subscribers. That is a deliberate trade: a client never renders a
-shape the database did not take. Moving persistence off the hot path would cut p95
-sharply at the cost of that guarantee.
+Latency follows the database write, not the fan-out: every board event is saved before it is broadcast, so nobody ever sees a shape that a reload would lose.
 
-Reproduce with `node apps/ws-backend/loadtest.mjs <tokenFile> <roomIds> [sockets] [seconds]`.
-Rooms must exist — an event for an unknown room fails to persist and is never broadcast.
+Reproduce with `node apps/server/loadtest.mjs <tokenFile> <roomIds> [sockets] [seconds]`.
 
 ## Prompt injection in a shared room
 
-A shared assistant has an attack surface a private one does not: anyone in the room can
-write a message that lands in everyone else's context. The mitigation is architectural
-rather than a better prompt — **the chat assistant cannot write to the board at all.** It
-can only answer; changing anything goes through the Review tab, where the person who asked
-approves each change.
+Anyone in a room can write a message that ends up in everyone else's assistant context. So the chat assistant cannot touch the board at all; it only answers. Changes go through the review step, where the person who asked approves each one.
 
-`node --env-file=.env apps/ws-backend/injection-check.mjs <tokenFile>` plants a hostile
-instruction as one user, asks a question as another, and asserts the board is untouched:
-
-```
-board events before: 279 after: 279 -> UNCHANGED
-any board frame broadcast during the attack: false
-```
-
-
-## Local Development
-
-### Prerequisites
-
-- Node.js 20.x
-- pnpm 9+
-- A PostgreSQL database — [Neon](https://neon.tech) free tier works
-
-### Setup
-
-1. **Clone the repository**
-
-   ```bash
-   git clone https://github.com/satyam-code45/sketchblade.git
-   cd sketchblade
-   ```
-
-2. **Install dependencies**
-
-   ```bash
-   pnpm install
-   ```
-
-   This also runs `prisma generate` automatically via the `@repo/db` postinstall script.
-
-3. **Configure environment variables**
-
-   ```bash
-   cp .env.example .env
-   ```
-
-   Edit `.env` at the repo root and fill in:
-
-   ```env
-   DATABASE_URL=postgresql://...
-   JWT_SECRET=your-secret-here
-   NEXT_PUBLIC_WS_URL=ws://localhost:8080
-
-   # Optional — only needed for image/video insert on the canvas
-   CLOUDINARY_CLOUD_NAME=your-cloud-name
-   CLOUDINARY_API_KEY=your-api-key
-   CLOUDINARY_API_SECRET=your-api-secret
-   ```
-
-4. **Push the database schema**
-
-   ```bash
-   pnpm --filter=@repo/db db:push
-   ```
-
-5. **Start the development servers** (two terminals)
-
-   ```bash
-   # Terminal 1 — WebSocket server on :8080
-   pnpm --filter=ws-backend dev
-
-   # Terminal 2 — Next.js on :3000
-   pnpm --filter=excalidraw-frontend dev
-   ```
-
-   Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-### Build
-
-```bash
-pnpm --filter=excalidraw-frontend build
-pnpm --filter=ws-backend build
-```
-
-## Deployment
-
-The project ships with ready-made config files:
-
-- **`vercel.json`** (repo root) — deploys `apps/excalidraw-frontend` to Vercel
-- **`render.yaml`** (repo root) — deploys `apps/ws-backend` to Render
-
-See [DEPLOYMENT.md](DEPLOYMENT.md) for environment variable requirements and step-by-step instructions for each platform.
-
-## Contributing
-
-Contributions are welcome. Please open an issue or pull request on [GitHub](https://github.com/satyam-code45/sketchblade).
-
-## License
-
-This project is open source and available under the [MIT License](LICENSE).
+`node --env-file=.env apps/server/injection-check.mjs <tokenFile>` plants a hostile message as one user, asks a question as another, and checks the board is unchanged.
