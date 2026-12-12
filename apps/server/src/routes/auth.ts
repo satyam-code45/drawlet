@@ -3,7 +3,7 @@ import bcrypt from "bcrypt";
 import { prismaClient } from "@repo/db/client";
 import { CreateUserSchema, SignInSchema } from "@repo/common/types";
 import { getUserId, bodyOf, readResetToken, signResetToken, signToken } from "../lib/auth";
-import { sendMail } from "../lib/mail";
+import { mailConfigured, sendMail } from "../lib/mail";
 
 export const auth: Router = Router();
 
@@ -67,7 +67,7 @@ auth.post("/forgot-password", async (req, res) => {
   const dev = process.env.NODE_ENV !== "production";
   // never build the link from the Host header, a caller could point it elsewhere
   const appUrl = process.env.APP_URL ?? (dev ? "http://localhost:3001" : undefined);
-  if (!appUrl || (!process.env.SMTP_ADDR && !dev)) {
+  if (!appUrl || (!mailConfigured() && !dev)) {
     return void res.status(503).json({ message: "Password reset by email is not set up on this server yet." });
   }
 
@@ -82,7 +82,7 @@ auth.post("/forgot-password", async (req, res) => {
       "Reset your Drawlet password",
       `Open this link to choose a new password:\n\n${link}\n\nIt works once, for an hour. If you did not ask for it, ignore this email.\n`,
     );
-    if (!sent) console.warn(`[forgot-password] SMTP not configured, reset link: ${link}`);
+    if (!sent) console.warn(`[forgot-password] mail not configured, reset link: ${link}`);
   } catch (err) {
     console.error("[forgot-password] send failed", err);
     return void res.status(502).json({ message: "Could not send the email. Try again in a minute." });

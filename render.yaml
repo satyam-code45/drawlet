@@ -29,13 +29,9 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
-      - key: SMTP_ADDR
+      - key: BREVO_API_KEY
         sync: false
-      - key: SMTP_USERNAME
-        sync: false
-      - key: SMTP_PASSWORD
-        sync: false
-      - key: SMTP_FROM
+      - key: MAIL_FROM
         sync: false
       - key: REDIS_URL
         sync: false
