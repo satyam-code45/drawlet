@@ -1,4 +1,4 @@
-# Drawlet
+# <img src="apps/web/public/logo.svg" width="36" height="36" align="top" alt=""> Drawlet
 
 A shared whiteboard with an assistant that draws. Make a room, send the code to a friend, and sketch together in real time. Ask the assistant for a system diagram and it lays one out on the board for you to accept or tweak.
 

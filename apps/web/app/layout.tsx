@@ -9,6 +9,13 @@ const description =
   "Share a room and draw on one canvas live. Ask the assistant to sketch, review or edit the diagram.";
 
 export const metadata: Metadata = {
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
   title: "Drawlet: a shared whiteboard with an assistant that draws",
   description,
   openGraph: {
