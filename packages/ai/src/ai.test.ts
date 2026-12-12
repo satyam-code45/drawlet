@@ -50,6 +50,6 @@ test("the retry ladder falls back to the cheap model", async () => {
   const { modelFor, FALLBACK_MODEL } = await import("./models.ts");
   process.env.AI_MODEL_EVALUATE = "gpt-5.6-terra";
   const ladder = [modelFor("evaluate"), FALLBACK_MODEL];
-  assert.deepEqual(ladder, ["gpt-5.6-terra", "gpt-5-nano"]);
+  assert.deepEqual(ladder, ["gpt-5.6-terra", "gpt-6-luna"]);
   delete process.env.AI_MODEL_EVALUATE;
 });

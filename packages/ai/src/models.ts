@@ -22,7 +22,7 @@ const DEFAULTS: Record<AITask, string> = {
   chat: "gpt-5.6-luna",
 };
 
-export const FALLBACK_MODEL = "gpt-5-nano";
+export const FALLBACK_MODEL = "gpt-6-luna";
 
 export function modelFor(task: AITask, override?: string): string {
   const env = process.env[`AI_MODEL_${task.toUpperCase()}`];

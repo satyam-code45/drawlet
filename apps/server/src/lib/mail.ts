@@ -12,6 +12,9 @@ export async function sendMail(to: string, subject: string, text: string): Promi
     secure: Number(port) === 465,
     requireTLS: Number(port) !== 465,
     auth: { user, pass: process.env.SMTP_PASSWORD },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
   });
   await transport.sendMail({ from: `Drawlet <${process.env.SMTP_FROM || user}>`, to, subject, text });
   return true;
