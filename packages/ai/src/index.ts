@@ -2,14 +2,14 @@ import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
 import type { ZodType } from "zod";
 import { AIError, classify, RETRYABLE } from "./errors.ts";
-import { costOf, modelFor, FALLBACK_MODEL, type AITask } from "./models.ts";
+import { costOf, ladderFor, markDead, checkModels, type AITask } from "./models.ts";
 
 export type { AITask } from "./models.ts";
 export { AIError, isAIError } from "./errors.ts";
 export { seal, open, fingerprint, last4, type SealedKey } from "./crypto.ts";
 export { redact } from "./redact.ts";
 export { resolveCredential, FREE_TIER_DAILY_CALLS, type Preference, type StoredCredential } from "./credentials.ts";
-export { PRICES, modelFor, costOf } from "./models.ts";
+export { PRICES, modelFor, ladderFor, activeModels, costOf } from "./models.ts";
 export { EvaluationSchema, EditDiffSchema, EVALUATE_SYSTEM, EDIT_SYSTEM, EDITABLE_FIELDS, AnswerSchema, ANSWER_SYSTEM, type Evaluation, type EditDiff } from "./review.ts";
 export { IntentSchema, INTENT_SYSTEM, type Intent } from "./intent.ts";
 export { DiagramSchema, clamp, DIAGRAM_SYSTEM, titleColorFor, edgeColorFor, type Theme, type Diagram, type DiagramNode, type DiagramConnection } from "./diagram.ts";
@@ -73,15 +73,15 @@ export async function generate<T>(req: GenerateRequest<T>): Promise<AIResult<T>>
   const provider = process.env.AI_PROVIDER ?? "openai";
   if (provider !== "openai") throw new AIError("unknown", `Unsupported AI_PROVIDER: ${provider}`);
 
-  const ladder = [modelFor(req.task, req.model), FALLBACK_MODEL];
   let last: AIError | undefined;
 
-  for (const model of ladder) {
+  for (const model of ladderFor(req.task, req.model)) {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       try {
         return await callOpenAI(req, model);
       } catch (err) {
         last = classify(err);
+        if (last.kind === "model_gone") { markDead(model); break; }
         if (!RETRYABLE.includes(last.kind)) throw last;
         // full jitter so retries don't synchronise
         if (attempt < MAX_ATTEMPTS) await sleep(Math.random() * 2 ** attempt * 250);
@@ -115,17 +115,42 @@ export async function* streamText(req: {
   if (!apiKey) throw new AIError("auth", "No OpenAI API key available.");
 
   const client = new OpenAI({ apiKey });
-  const stream = await client.responses.stream({
-    model: modelFor(req.task, req.model),
-    input: [
-      { role: "system", content: req.system },
-      { role: "user", content: req.user },
-    ],
-  });
-
-  for await (const event of stream) {
-    if (event.type === "response.output_text.delta") yield event.delta;
+  let last: AIError | undefined;
+  for (const model of ladderFor(req.task, req.model)) {
+    let started = false;
+    try {
+      const stream = await client.responses.stream({
+        model,
+        input: [
+          { role: "system", content: req.system },
+          { role: "user", content: req.user },
+        ],
+      });
+      for await (const event of stream) {
+        if (event.type === "response.output_text.delta") {
+          started = true;
+          yield event.delta;
+        }
+      }
+      return;
+    } catch (err) {
+      last = classify(err);
+      if (started || last.kind !== "model_gone") throw last;
+      markDead(model);
+    }
   }
+  throw last ?? new AIError("unknown", "AI request failed.");
+}
+
+// call once at startup so the first user request doesn't hit a retired model
+export async function warmModels(apiKey = process.env.OPENAI_API_KEY): Promise<void> {
+  if (!apiKey) return;
+  const client = new OpenAI({ apiKey });
+  await checkModels(async () => {
+    const ids: string[] = [];
+    for await (const m of client.models.list()) ids.push(m.id);
+    return ids;
+  });
 }
 
 export const CHAT_SYSTEM = `You are an assistant inside a shared drawing room. Answer

@@ -14,19 +14,42 @@ export const PRICES: Record<string, { in: number; out: number }> = {
   "gpt-6-astra": { in: 10, out: 50 },
 };
 
-// stronger model for reasoning tasks only; dev overrides via env
-const DEFAULTS: Record<AITask, string> = {
-  diagram: "gpt-5.6-luna",
-  evaluate: "gpt-5.6-terra",
-  edit: "gpt-5.6-terra",
-  chat: "gpt-5.6-luna",
+// cheapest first; reasoning tasks start at a stronger tier
+export const CANDIDATES: Record<AITask, string[]> = {
+  diagram: ["gpt-6-luna", "gpt-5.6-luna", "gpt-4o-mini"],
+  chat: ["gpt-6-luna", "gpt-5.6-luna", "gpt-4o-mini"],
+  evaluate: ["gpt-5.6-terra", "gpt-5.6-sol", "gpt-6-astra"],
+  edit: ["gpt-5.6-terra", "gpt-5.6-sol", "gpt-6-astra"],
 };
 
-export const FALLBACK_MODEL = "gpt-6-luna";
+// models the provider no longer serves, learned at startup or from a failed call
+const dead = new Set<string>();
 
-export function modelFor(task: AITask, override?: string): string {
+export const markDead = (model: string) => dead.add(model);
+
+export function ladderFor(task: AITask, override?: string | null): string[] {
   const env = process.env[`AI_MODEL_${task.toUpperCase()}`];
-  return override || env || DEFAULTS[task];
+  const all = [override, env, ...CANDIDATES[task]].filter((m): m is string => !!m);
+  const live = [...new Set(all)].filter((m) => !dead.has(m));
+  return live.length ? live : CANDIDATES[task];
+}
+
+export const modelFor = (task: AITask, override?: string | null) => ladderFor(task, override)[0]!;
+
+export function activeModels(): Record<AITask, string> {
+  const tasks = Object.keys(CANDIDATES) as AITask[];
+  return Object.fromEntries(tasks.map((t) => [t, modelFor(t)])) as Record<AITask, string>;
+}
+
+// one models.list call; anything we'd use that the key can't see is marked dead
+export async function checkModels(list: () => Promise<string[]>): Promise<void> {
+  const available = new Set(await list());
+  const wanted = new Set(Object.values(CANDIDATES).flat());
+  for (const t of Object.keys(CANDIDATES)) {
+    const env = process.env[`AI_MODEL_${t.toUpperCase()}`];
+    if (env) wanted.add(env);
+  }
+  for (const m of wanted) if (!available.has(m)) dead.add(m);
 }
 
 export function costOf(model: string, inTokens: number, outTokens: number): number {

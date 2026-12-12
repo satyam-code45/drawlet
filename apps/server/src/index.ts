@@ -4,6 +4,7 @@ import { auth } from "./routes/auth";
 import { rooms } from "./routes/rooms";
 import { ai } from "./routes/ai";
 import { uploads } from "./routes/uploads";
+import { warmModels, activeModels } from "@repo/ai";
 import { attachRealtime, stats } from "./realtime";
 
 const PORT = Number(process.env.PORT) || 8080;
@@ -15,7 +16,7 @@ app.use(cors({ origin: origins }));
 app.use(express.json({ limit: "2mb" }));
 
 app.get("/health", (_req, res) => void res.send("ok"));
-app.get("/metrics", (_req, res) => void res.json(stats()));
+app.get("/metrics", (_req, res) => void res.json({ ...stats(), models: activeModels() }));
 
 app.use("/auth", auth);
 app.use("/ai", ai);
@@ -31,3 +32,8 @@ app.use(onError);
 
 const server = app.listen(PORT, () => console.log(`Drawlet server on :${PORT}`));
 attachRealtime(server);
+
+warmModels().then(
+  () => console.log("[ai] models", JSON.stringify(activeModels())),
+  (err) => console.warn("[ai] model check failed, using the default order", err?.message ?? err),
+);

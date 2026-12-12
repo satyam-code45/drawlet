@@ -1,5 +1,5 @@
 export type AIErrorKind =
-  | "rate_limit" | "overloaded" | "timeout"
+  | "rate_limit" | "overloaded" | "timeout" | "model_gone"
   | "auth" | "invalid_output" | "content_filter" | "unknown";
 
 export class AIError extends Error {
@@ -28,6 +28,9 @@ export function classify(err: unknown): AIError {
 
   const e = err as { status?: number; code?: string; message?: string };
   const message = e?.message ?? "unknown AI error";
+  if (e?.code === "model_not_found" || (e?.status === 404 && /model/i.test(message))) {
+    return new AIError("model_gone", message);
+  }
   const byStatus = typeof e?.status === "number" ? BY_STATUS[e.status] : undefined;
   if (byStatus) return new AIError(byStatus, message);
 

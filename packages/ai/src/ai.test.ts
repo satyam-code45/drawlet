@@ -5,7 +5,7 @@ import { classify, RETRYABLE } from "./errors.ts";
 
 test("task picks its default model", () => {
   delete process.env.AI_MODEL_DIAGRAM;
-  assert.equal(modelFor("diagram"), "gpt-5.6-luna");
+  assert.equal(modelFor("diagram"), "gpt-6-luna");
   assert.equal(modelFor("evaluate"), "gpt-5.6-terra");
 });
 
@@ -46,10 +46,21 @@ test("AIError is recognised structurally, not by instanceof", async () => {
   assert.ok(!isAIError(null));
 });
 
-test("the retry ladder falls back to the cheap model", async () => {
-  const { modelFor, FALLBACK_MODEL } = await import("./models.ts");
-  process.env.AI_MODEL_EVALUATE = "gpt-5.6-terra";
-  const ladder = [modelFor("evaluate"), FALLBACK_MODEL];
-  assert.deepEqual(ladder, ["gpt-5.6-terra", "gpt-6-luna"]);
-  delete process.env.AI_MODEL_EVALUATE;
+test("model ladder: user choice, then env, then cheapest first, skipping dead ones", async () => {
+  const { ladderFor, markDead, checkModels, CANDIDATES } = await import("./models.ts");
+  assert.deepEqual(ladderFor("chat"), CANDIDATES.chat);
+  process.env.AI_MODEL_CHAT = "gpt-5-nano";
+  assert.deepEqual(ladderFor("chat", "mine").slice(0, 2), ["mine", "gpt-5-nano"]);
+  await checkModels(async () => ["gpt-5.6-luna", "gpt-4o-mini"]);
+  assert.deepEqual(ladderFor("chat"), ["gpt-5.6-luna", "gpt-4o-mini"]);
+  markDead("gpt-5.6-luna");
+  assert.equal(ladderFor("chat")[0], "gpt-4o-mini");
+  delete process.env.AI_MODEL_CHAT;
+});
+
+test("a retired model is classified as gone, not retried", async () => {
+  const { classify } = await import("./errors.ts");
+  assert.equal(classify({ status: 404, code: "model_not_found", message: "The model `x` has been deprecated" }).kind, "model_gone");
+  assert.equal(classify({ status: 404, message: "The model `x` does not exist" }).kind, "model_gone");
+  assert.equal(classify({ status: 429, message: "slow" }).kind, "rate_limit");
 });
