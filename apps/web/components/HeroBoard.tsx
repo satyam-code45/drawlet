@@ -188,8 +188,8 @@ export default function HeroBoard() {
 
         <div className="relative overflow-hidden rounded-b-2xl" key={run}>
           <svg
-            viewBox="0 0 640 380"
-            className="block h-auto w-[600px] max-w-none sm:w-full"
+            viewBox="0 -40 640 420"
+            className="block h-auto w-full"
             role="img"
             aria-label="A shared board: client, API, queue, worker and Postgres sketched by hand, two people drawing, and a suggested cache between the API and Postgres"
           >
@@ -204,8 +204,9 @@ export default function HeroBoard() {
               </pattern>
             </defs>
             <rect
+              y="-40"
               width="640"
-              height="380"
+              height="420"
               fill="url(#hb-dots)"
               className="text-foreground/[0.12]"
             />
