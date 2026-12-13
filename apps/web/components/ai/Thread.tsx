@@ -93,16 +93,9 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
     if (msg.userId && msg.userId === myUserId()) return;
     setTurns((t) => [...t, fromRow(msg as never)]);
   }, []);
+  // eslint-disable-next-line react-hooks/immutability -- game is the imperative canvas engine
   useEffect(() => { if (game) game.onChat = onEvent; }, [game, onEvent]);
 
-  // the canvas banner resolves the same pending turn as the panel
-  useEffect(() => {
-    if (!game) return;
-    const pendingId = () => turns.find((t) => t.pending && (t.proposedShapes || t.changes))?.id;
-    game.requestPlacePreview = () => { const id = pendingId(); if (id !== undefined) resolve(id, true); };
-    game.requestDiscardPreview = () => { const id = pendingId(); if (id !== undefined) resolve(id, false); };
-    return () => { game.requestPlacePreview = undefined; game.requestDiscardPreview = undefined; };
-  });
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
@@ -110,6 +103,8 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
 
   const say = (t: Turn) => setTurns((prev) => [...prev, t]);
 
+  // send is an event handler, never run during render; the compiler flags Date.now here anyway
+  /* eslint-disable react-hooks/purity */
   const send = async (raw?: string) => {
     const text = (raw ?? draft).trim();
     if (!game || !text || busy) return;
@@ -181,6 +176,7 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
       setBusy(false);
     }
   };
+  /* eslint-enable react-hooks/purity */
 
   // canvas changes stay outside the state updater, react may run it during render or twice
   const resolve = (id: string | number, accept: boolean) => {
@@ -218,6 +214,18 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
     }));
     game?.clearPreview();
   };
+
+  // game is the imperative canvas engine; wiring callbacks onto it is what these effects are for
+  /* eslint-disable react-hooks/immutability */
+  // the canvas banner resolves the same pending turn as the panel
+  useEffect(() => {
+    if (!game) return;
+    const pendingId = () => turns.find((t) => t.pending && (t.proposedShapes || t.changes))?.id;
+    game.requestPlacePreview = () => { const id = pendingId(); if (id !== undefined) resolve(id, true); };
+    game.requestDiscardPreview = () => { const id = pendingId(); if (id !== undefined) resolve(id, false); };
+    return () => { game.requestPlacePreview = undefined; game.requestDiscardPreview = undefined; };
+  });
+  /* eslint-enable react-hooks/immutability */
 
   return (
     <div className="flex h-full flex-col">

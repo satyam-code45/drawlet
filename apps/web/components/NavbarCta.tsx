@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Button } from "./ui/button";
 
-export function NavbarCta() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+// the token only changes on sign-in/out, which navigates away
+const noopSubscribe = () => () => {};
 
-  useEffect(() => {
-    setIsLoggedIn(!!localStorage.getItem("token"));
-  }, []);
+export function NavbarCta() {
+  // server snapshot false, client reads the token after hydration
+  const isLoggedIn = useSyncExternalStore(noopSubscribe, () => !!localStorage.getItem("token"), () => false);
 
   if (isLoggedIn) {
     return (

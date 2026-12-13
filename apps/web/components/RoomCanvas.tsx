@@ -27,9 +27,9 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
   // only show the waiting card when a join is slow, so fast joins never flash it
   const [slowJoin, setSlowJoin]       = useState(false);
   useEffect(() => {
-    if (socket) { setSlowJoin(false); return; }
+    if (socket) return;
     const t = setTimeout(() => setSlowJoin(true), 600);
-    return () => clearTimeout(t);
+    return () => { clearTimeout(t); setSlowJoin(false); };
   }, [socket]);
   const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
   const [gate, setGate] = useState<"checking" | "ok" | "password" | "missing">("checking");
@@ -60,6 +60,8 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
 
   useEffect(() => {
     if (!localStorage.getItem("token")) { router.push("/sign-in"); return; }
+    // a new roomId must re-gate before the canvas shows
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setGate("checking");
     // a room code in the url would open a canvas that saves nowhere, so swap in the id
     if (!/^[1-9]\d*$/.test(roomId)) {

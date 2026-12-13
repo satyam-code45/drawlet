@@ -1,3 +1,12 @@
 packages:
   - "apps/*"
   - "packages/*"
+minimumReleaseAgeExclude:
+  - tsx@4.23.16
+allowBuilds:
+  "@prisma/engines": true
+  prisma: true
+  bcrypt: true
+  esbuild: true
+  # only verifies its prebuilt native binding (shipped as an optional dep); not needed
+  unrs-resolver: false

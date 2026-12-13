@@ -1337,7 +1337,7 @@ export class Game {
       if (hit) {
         if (e.shiftKey) {
           const next = new Set(this.selectedIds);
-          if (hit.id) { next.has(hit.id) ? next.delete(hit.id) : next.add(hit.id); }
+          if (hit.id) { if (next.has(hit.id)) next.delete(hit.id); else next.add(hit.id); }
           this.selectedIds = next;
         } else {
           this.selectedIds = new Set(hit.id ? [hit.id] : []);

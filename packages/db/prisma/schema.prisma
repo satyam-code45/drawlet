@@ -1,12 +1,15 @@
 generator client {
-  provider      = "prisma-client-js"
-  output        = "../src/generated/prisma"
-  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  // the server is bundled to CJS by esbuild; esm output relies on import.meta.url
+  moduleFormat        = "cjs"
+  // .ts import specifiers so node's type stripping (pnpm test) can load it
+  importFileExtension = "ts"
 }
 
+// connection URL lives in prisma.config.ts (CLI) and the PrismaPg adapter (runtime)
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 model User {

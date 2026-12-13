@@ -1,9 +1,10 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
+// Buffer<ArrayBuffer> (not SharedArrayBuffer) so it fits Prisma 7's Bytes type (Uint8Array<ArrayBuffer>)
 export type SealedKey = {
-  ciphertext: Buffer;
-  iv: Buffer;
-  authTag: Buffer;
+  ciphertext: Buffer<ArrayBuffer>;
+  iv: Buffer<ArrayBuffer>;
+  authTag: Buffer<ArrayBuffer>;
   keyVersion: number;
 };
 

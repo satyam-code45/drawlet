@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { StickyNote, X } from "lucide-react";
 import type { Game, Shape } from "@/draw";
 
@@ -21,9 +21,8 @@ const readRecent = (): string[] => {
 
 export default function StickerPicker({ game }: { game: Game | null }) {
   const [open, setOpen] = useState(false);
-  const [recent, setRecent] = useState<string[]>([]);
-
-  useEffect(() => { setRecent(readRecent()); }, []);
+  // lazy init is hydration-safe: recents only render once the picker is opened
+  const [recent, setRecent] = useState<string[]>(readRecent);
 
   const addNote = (n: (typeof NOTES)[number]) => {
     if (!game) return;

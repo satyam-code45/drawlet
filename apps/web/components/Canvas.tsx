@@ -15,20 +15,20 @@ import {
   Hand,
   Highlighter,
   ImagePlus,
-  Loader2,
+  LoaderCircle,
   Lock,
   Maximize2,
   Minus,
-  MinusCircle,
+  CircleMinus,
   MousePointer2,
   Pencil,
-  PlusCircle,
+  CirclePlus,
   RotateCcw,
   RotateCw,
   Sparkles,
   Square,
   Type,
-  Unlock,
+  LockOpen,
   Video,
   X,
   ZoomIn,
@@ -117,7 +117,12 @@ const HEX_RE = /^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/;
 // typed hex input so precise colours don't need the native picker
 function HexColorInput({ value, onCommit }: { value: string; onCommit: (hex: string) => void }) {
   const [text, setText] = useState(value.replace(/^#/, ""));
-  useEffect(() => setText(value.replace(/^#/, "")), [value]);
+  // resync the draft when the colour changes elsewhere
+  const [shown, setShown] = useState(value);
+  if (shown !== value) {
+    setShown(value);
+    setText(value.replace(/^#/, ""));
+  }
 
   const commit = () => {
     const trimmed = text.trim();
@@ -154,6 +159,8 @@ export default function Canvas({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef   = useRef<Game | null>(null);
+  // children render with the engine, so it lives in state too (gameRef serves handlers/effects)
+  const [liveGame, setLiveGame] = useState<Game | null>(null);
 
   const [selectedTool, setSelectedTool] = useState<Tool>("rect");
   const [zoom, setZoom]                 = useState(100);
@@ -198,6 +205,7 @@ export default function Canvas({
       (info) => setSelection(info)
     );
     gameRef.current = game;
+    setLiveGame(game);
     game.onAIActivity = setAiBusyBy;
     game.onInsert = () => setSelectedTool("select");
     game.onPreviewChange = setPreview;
@@ -222,6 +230,7 @@ export default function Canvas({
       observer.disconnect();
       dprQuery?.removeEventListener("change", watchDpr);
       gameRef.current = null;
+      setLiveGame(null);
     };
   }, [roomId, socket]);
 
@@ -255,7 +264,7 @@ export default function Canvas({
   }, [textInput, textValue, fontSize, color]);
 
   const closeTextInputRef = useRef(closeTextInput);
-  closeTextInputRef.current = closeTextInput;
+  useEffect(() => { closeTextInputRef.current = closeTextInput; }, [closeTextInput]);
 
   useEffect(() => {
     if (selectedTool !== "text") closeTextInputRef.current(true);
@@ -606,7 +615,7 @@ export default function Canvas({
                   aria-label="Decrease font size"
                   className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
                 >
-                  <MinusCircle className="size-[18px]" />
+                  <CircleMinus className="size-[18px]" />
                 </button>
                 <span className="min-w-[24px] flex-1 text-center font-mono text-xs text-muted-foreground">{fontSize}</span>
                 <button
@@ -614,7 +623,7 @@ export default function Canvas({
                   aria-label="Increase font size"
                   className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
                 >
-                  <PlusCircle className="size-[18px]" />
+                  <CirclePlus className="size-[18px]" />
                 </button>
               </div>
             </>
@@ -661,7 +670,7 @@ export default function Canvas({
             aria-label="Insert image"
             className="group relative flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
           >
-            {uploading === "image" ? <Loader2 className="size-[18px] animate-spin" /> : <ImagePlus className="size-[18px]" />}
+            {uploading === "image" ? <LoaderCircle className="size-[18px] animate-spin" /> : <ImagePlus className="size-[18px]" />}
             <span className="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-border/60 bg-background/95 px-2 py-1 text-[11px] text-foreground shadow-md opacity-0 transition-opacity group-hover:opacity-100 backdrop-blur-sm">
               Insert image
             </span>
@@ -672,7 +681,7 @@ export default function Canvas({
             aria-label="Insert video"
             className="group relative flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
           >
-            {uploading === "video" ? <Loader2 className="size-[18px] animate-spin" /> : <Video className="size-[18px]" />}
+            {uploading === "video" ? <LoaderCircle className="size-[18px] animate-spin" /> : <Video className="size-[18px]" />}
             <span className="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-border/60 bg-background/95 px-2 py-1 text-[11px] text-foreground shadow-md opacity-0 transition-opacity group-hover:opacity-100 backdrop-blur-sm">
               Insert video
             </span>
@@ -847,7 +856,7 @@ export default function Canvas({
                 : "text-muted-foreground hover:bg-accent hover:text-foreground",
             ].join(" ")}
           >
-            {selection.allLocked ? <Lock className="size-3.5" /> : <Unlock className="size-3.5" />}
+            {selection.allLocked ? <Lock className="size-3.5" /> : <LockOpen className="size-3.5" />}
           </button>
         </div>
       )}
@@ -881,6 +890,8 @@ export default function Canvas({
         </div>
       )}
 
+      {/* reads the live canvas box; preview only changes via a game event, which re-renders */}
+      {/* eslint-disable-next-line react-hooks/refs */}
       {preview && (() => {
         // pinned under the proposal, flips above near the bottom edge
         const W = 300, H = 132, gap = 12;
@@ -929,7 +940,7 @@ export default function Canvas({
         </div>
       )}
 
-      <FloatingToolbar game={gameRef.current} selection={selection} sidebar={sidebar} />
+      <FloatingToolbar game={liveGame} selection={selection} sidebar={sidebar} />
 
       <div
         className={`absolute bottom-4 z-30 flex items-center gap-2 transition-[right] duration-200 ${
@@ -953,7 +964,7 @@ export default function Canvas({
           <Download className="size-4" /> <span className="hidden sm:inline">Export</span>
         </button>
 
-        <StickerPicker game={gameRef.current} />
+        <StickerPicker game={liveGame} />
 
         <button
           onClick={() => setSidebar((v) => !v)}
@@ -968,7 +979,7 @@ export default function Canvas({
       </div>
 
       <AISidebar
-        game={gameRef.current}
+        game={liveGame}
         roomId={roomId}
         open={sidebar}
         onClose={() => setSidebar(false)}

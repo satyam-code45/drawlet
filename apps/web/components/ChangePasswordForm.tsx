@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import axios from "axios";
-import { Eye, EyeOff, CheckCircle } from "lucide-react";
+import { Eye, EyeOff, CircleCheckBig } from "lucide-react";
 import { API_URL } from "@/config";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -76,7 +76,7 @@ export default function ChangePasswordForm() {
       >
         <div className="space-y-5 text-center">
           <div className="flex justify-center">
-            <CheckCircle className="size-12 text-emerald-500" />
+            <CircleCheckBig className="size-12 text-emerald-500" />
           </div>
           <p className="text-sm text-muted-foreground">
             Your new password is active. You&apos;re still signed in.

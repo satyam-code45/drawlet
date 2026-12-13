@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Trash2, Undo2 } from "lucide-react";
+import { Trash, Undo2 } from "lucide-react";
 
 const PENS = [
   { name: "Ink", color: "currentColor" },
@@ -103,7 +103,7 @@ export default function TryPencil() {
             className="flex size-8 items-center justify-center rounded-md transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40"
             aria-label="Clear"
           >
-            <Trash2 className="size-4" strokeWidth={1.5} />
+            <Trash className="size-4" strokeWidth={1.5} />
           </button>
         </div>
       </div>

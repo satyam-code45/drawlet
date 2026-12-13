@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Trash2, Lock, Unlock, ArrowUpToLine, ArrowDownToLine } from "lucide-react";
+import { Copy, Trash, Lock, LockOpen, ArrowUpToLine, ArrowDownToLine } from "lucide-react";
 import type { Game, SelectionInfo } from "@/draw";
 
 type Props = { game: Game | null; selection: SelectionInfo; sidebar?: boolean };
@@ -13,11 +13,11 @@ export default function FloatingToolbar({ game, selection, sidebar = false }: Pr
     { icon: ArrowUpToLine, label: "Bring to front", run: () => game.reorderSelected("front") },
     { icon: ArrowDownToLine, label: "Send to back", run: () => game.reorderSelected("back") },
     {
-      icon: selection.allLocked ? Lock : Unlock,
+      icon: selection.allLocked ? Lock : LockOpen,
       label: selection.allLocked ? "Unlock" : "Lock",
       run: () => game.toggleLockSelected(),
     },
-    { icon: Trash2, label: "Delete", run: () => game.deleteSelected() },
+    { icon: Trash, label: "Delete", run: () => game.deleteSelected() },
   ];
 
   return (

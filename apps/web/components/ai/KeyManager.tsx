@@ -60,6 +60,8 @@ export default function KeyManager() {
     setUsage(u.byTask ? u : null);
   }, []);
 
+  // load() only sets state after its fetches resolve
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); }, [load]);
 
   const addKey = async () => {
