@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { API_URL } from "@/config";
@@ -96,6 +98,10 @@ export default function KeyManager() {
   return (
     <div className="mx-auto max-w-2xl space-y-8 p-6">
       <div>
+        <Link href="/dashboard" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+          <ArrowLeft className="size-4" strokeWidth={1.5} />
+          Your rooms
+        </Link>
         <h1 className="text-xl font-semibold">AI settings</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Add your own provider key to lift the free-tier limit. Keys are encrypted and never shown again.

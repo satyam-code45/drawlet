@@ -5,7 +5,7 @@ services:
     region: oregon
     plan: free
     rootDir: .
-    buildCommand: npm install -g pnpm && pnpm install --prod=false && pnpm --filter=@drawlet/server build
+    buildCommand: npx -y pnpm@12.29.0 install --prod=false && npx -y pnpm@12.29.0 --filter=@drawlet/server build
     startCommand: node apps/server/dist/index.js
     healthCheckPath: /health
     envVars:

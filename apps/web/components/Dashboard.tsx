@@ -12,6 +12,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  KeyRound,
   Lock,
   LogOut,
   Search,
@@ -201,14 +202,24 @@ export default function Dashboard() {
             >
               <Github className="size-[18px]" strokeWidth={1.5} />
             </a>
+            <Link
+              href="/settings/ai"
+              className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              aria-label="AI settings"
+              title="AI settings: your own provider key"
+            >
+              <KeyRound className="size-[18px]" strokeWidth={1.5} />
+            </Link>
             <ThemeToggle />
             {userName && (
-              <span
-                className="mx-1 flex size-8 items-center justify-center rounded-full bg-muted text-sm font-medium"
-                title={userName}
+              <Link
+                href="/change-password"
+                className="mx-1 flex size-8 items-center justify-center rounded-full bg-muted text-sm font-medium transition-colors hover:bg-accent"
+                title={`${userName}: change password`}
+                aria-label="Change password"
               >
                 {userName[0]?.toUpperCase()}
-              </span>
+              </Link>
             )}
             <Button variant="ghost" size="sm" onClick={signOut} className="gap-1.5 text-muted-foreground">
               <LogOut className="size-4" strokeWidth={1.5} />

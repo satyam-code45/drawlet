@@ -163,6 +163,8 @@ export default function Canvas({
   const [liveGame, setLiveGame] = useState<Game | null>(null);
 
   const [selectedTool, setSelectedTool] = useState<Tool>("rect");
+  // phones: the style panel starts closed so it doesn't cover the board
+  const [styleOpen, setStyleOpen] = useState(false);
   const [zoom, setZoom]                 = useState(100);
   const [copied, setCopied]             = useState(false);
   const [presenceOpen, setPresenceOpen] = useState(false);
@@ -454,7 +456,17 @@ export default function Canvas({
       </div>
 
       {showStylePanel && (
-        <div className="absolute left-4 top-[8.5rem] z-20 max-h-[calc(100dvh-10rem)] w-52 overflow-y-auto rounded-xl border border-border/60 bg-background/90 p-3 shadow-lg backdrop-blur-md duration-150 animate-in fade-in slide-in-from-top-1">
+        <button
+          type="button"
+          onClick={() => setStyleOpen((o) => !o)}
+          aria-expanded={styleOpen}
+          className="absolute left-4 top-[10.5rem] z-20 rounded-lg border border-border/60 bg-background/90 px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-lg backdrop-blur-md sm:hidden"
+        >
+          {styleOpen ? "Hide style" : "Style"}
+        </button>
+      )}
+      {showStylePanel && (
+        <div className={`absolute left-4 top-[13rem] z-20 max-h-[calc(100dvh-15rem)] w-52 sm:top-[8.5rem] sm:max-h-[calc(100dvh-10rem)] ${styleOpen ? "" : "hidden sm:block"} overflow-y-auto rounded-xl border border-border/60 bg-background/90 p-3 shadow-lg backdrop-blur-md duration-150 animate-in fade-in slide-in-from-top-1`}>
           {/* lives here, not in the tool strip, where a scroll container clipped its popover */}
           <div className="mb-3 border-b border-border/40 pb-3">
             <>
@@ -636,7 +648,7 @@ export default function Canvas({
         className={`absolute left-1/2 top-[4.25rem] z-20 -translate-x-1/2 transition-[left] duration-200 ${sidebar ? "2xl:top-4" : "xl:top-4"}`}
         style={{ left: sidebar ? "calc(50% - 190px)" : undefined }}
       >
-        <div className="flex max-w-[calc(100vw-2rem)] items-center gap-0.5 overflow-x-auto rounded-xl [&_button]:shrink-0 [&>div]:shrink-0 border border-border/60 bg-background/90 p-1.5 shadow-lg backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-center gap-0.5 sm:flex-nowrap sm:overflow-x-auto rounded-xl [&_button]:shrink-0 [&>div]:shrink-0 border border-border/60 bg-background/90 p-1.5 shadow-lg backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {TOOL_GROUPS.map((group, gi) => (
             <React.Fragment key={gi}>
               {gi > 0 && <div className="mx-1 h-6 w-px bg-border/60" />}
