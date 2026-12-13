@@ -5,7 +5,7 @@ services:
     region: oregon
     plan: free
     rootDir: .
-    buildCommand: npx -y pnpm@12.29.0 install --prod=false && npx -y pnpm@12.29.0 --filter=@repo/db exec prisma generate && npx -y pnpm@12.29.0 --filter=@drawlet/server build
+    buildCommand: bash scripts/render-build.sh
     startCommand: node apps/server/dist/index.js
     healthCheckPath: /health
     envVars:
