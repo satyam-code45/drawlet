@@ -50,7 +50,7 @@ The web app only renders. Every read and write goes through `apps/server`, which
 You need Node 24, pnpm 12 and a PostgreSQL database.
 
 ```bash
-git clone https://github.com/satyam-code45/drawlet.git
+git clone https://github.com/satyam45-dev/drawlet.git
 cd drawlet
 cp .env.example .env        # fill in DATABASE_URL and JWT_SECRET at least
 pnpm install

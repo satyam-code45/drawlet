@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { HeroCta } from "@/components/HeroCta";
 import { SignedInRedirect } from "@/components/SignedInRedirect";
 
-const REPO = "https://github.com/satyam-code45/drawlet";
+const REPO = "https://github.com/satyam45-dev/drawlet";
 
 
 

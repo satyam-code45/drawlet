@@ -194,7 +194,7 @@ export default function Dashboard() {
               Home
             </Link>
             <a
-              href="https://github.com/satyam-code45/drawlet"
+              href="https://github.com/satyam45-dev/drawlet"
               target="_blank"
               rel="noopener noreferrer"
               className="hidden size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:flex"
