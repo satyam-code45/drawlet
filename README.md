@@ -16,7 +16,7 @@ A shared whiteboard with an assistant that draws. Make a room, send the code to 
 
 | Part | Tech |
 | --- | --- |
-| Web | Next.js 15, React 19, Tailwind CSS 4 |
+| Web | Next.js 16, React 19, Tailwind CSS 4 |
 | Server | Node.js, Express 5, `ws` |
 | Database | PostgreSQL with Prisma |
 | AI | OpenAI with structured outputs |
@@ -47,7 +47,7 @@ The web app only renders. Every read and write goes through `apps/server`, which
 
 ## Running locally
 
-You need Node 20+, pnpm 9 and a PostgreSQL database.
+You need Node 24, pnpm 12 and a PostgreSQL database.
 
 ```bash
 git clone https://github.com/satyam-code45/drawlet.git
@@ -71,7 +71,8 @@ pnpm lint
 ## Deploying
 
 - **Web on Vercel.** `vercel.json` builds `@drawlet/web`. Set `NEXT_PUBLIC_SERVER_URL` to the server's URL.
-- **Server on Render.** `render.yaml` builds `@drawlet/server` and starts `apps/server/dist/index.js`. Set the variables listed there, with `WEB_ORIGIN` set to the web app's URL so CORS allows it.
+- **Server on Render.** The build command is `bash scripts/render-build.sh` (install, Prisma generate, build), so build changes ship in git and the Render settings never need editing. It starts `apps/server/dist/index.js`. Set the variables listed in `render.yaml`, with `WEB_ORIGIN` set to the web app's URL so CORS allows it.
+- **Reset emails** go through Brevo's HTTPS API (`BREVO_API_KEY`, `MAIL_FROM`), since Render's free plan blocks SMTP ports. SMTP works elsewhere.
 
 ## Measured limits
 
