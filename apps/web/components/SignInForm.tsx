@@ -6,6 +6,7 @@ import Link from "next/link";
 import axios from "axios";
 import { Eye, EyeOff } from "lucide-react";
 import { API_URL } from "@/config";
+import { emailError } from "@/lib/validate";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import AuthCard from "./AuthCard";
@@ -21,6 +22,10 @@ export default function SignInForm() {
   const handleSubmit = async () => {
     if (!email || !password) {
       setError("Please fill in all fields.");
+      return;
+    }
+    if (emailError(email)) {
+      setError(emailError(email));
       return;
     }
     setError("");

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import axios from "axios";
 import { API_URL } from "@/config";
+import { emailError } from "@/lib/validate";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import AuthCard from "./AuthCard";
@@ -17,6 +18,8 @@ export default function ForgotPasswordForm() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    const bad = emailError(email);
+    if (bad) return setError(bad);
     setError("");
     setLoading(true);
     try {

@@ -1,48 +1,36 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import axios from "axios";
-import { Eye, EyeOff } from "lucide-react";
 import { API_URL } from "@/config";
+import { emailError } from "@/lib/validate";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import AuthCard from "./AuthCard";
 
+// step 1 of sign-up: name and email. The emailed link opens /verify-email, where the password is chosen.
 export default function SignUpForm() {
-  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [sentTo, setSentTo] = useState("");
 
   const handleSubmit = async () => {
-    if (!name || !email || !password || !confirmPassword) {
+    if (!name.trim() || !email.trim()) {
       setError("Please fill in all fields.");
       return;
     }
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+    if (emailError(email)) {
+      setError(emailError(email));
       return;
     }
     setError("");
     setLoading(true);
     try {
-      await axios.post(`${API_URL}/auth/sign-up`, { name, email, password });
-      const res = await axios.post(`${API_URL}/auth/sign-in`, { email, password });
-      localStorage.setItem("token", res.data.token);
-      localStorage.setItem("userName", res.data.name ?? name);
-      localStorage.setItem("userId", res.data.userId ?? "");
-      router.push("/dashboard");
+      await axios.post(`${API_URL}/auth/sign-up`, { name, email });
+      setSentTo(email.trim());
     } catch (err: unknown) {
       setError(
         axios.isAxiosError(err) && err.response?.data?.message
@@ -54,8 +42,28 @@ export default function SignUpForm() {
     }
   };
 
+  if (sentTo) {
+    return (
+      <AuthCard title="Check your email" subtitle={`We sent a link to ${sentTo}.`}>
+        <div className="space-y-4 text-sm text-muted-foreground">
+          <p>Open it to confirm your email and choose a password. It works for an hour.</p>
+          <p>Nothing arrived? Check spam, or try again in a minute.</p>
+          <p>
+            <button
+              type="button"
+              onClick={() => setSentTo("")}
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              Use a different email
+            </button>
+          </p>
+        </div>
+      </AuthCard>
+    );
+  }
+
   return (
-    <AuthCard title="Create your account" subtitle="Free. You can be drawing in a minute.">
+    <AuthCard title="Create your account" subtitle="Free. We'll email you a link to set your password.">
       <form
         noValidate
         onSubmit={(e) => {
@@ -69,6 +77,8 @@ export default function SignUpForm() {
           <Input
             type="text"
             placeholder="Your name"
+            autoComplete="name"
+            maxLength={100}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -79,61 +89,16 @@ export default function SignUpForm() {
           <Input
             type="email"
             placeholder="you@example.com"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
         </div>
 
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium">Password</label>
-          <div className="relative">
-            <Input
-              type={showPassword ? "text" : "password"}
-              placeholder="At least 8 characters"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="pr-10"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              aria-label={showPassword ? "Hide password" : "Show password"}
-            >
-              {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </button>
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium">Confirm password</label>
-          <div className="relative">
-            <Input
-              type={showConfirm ? "text" : "password"}
-              placeholder="Re-enter your password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="pr-10"
-            />
-            <button
-              type="button"
-              onClick={() => setShowConfirm(!showConfirm)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              aria-label={showConfirm ? "Hide password" : "Show password"}
-            >
-              {showConfirm ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </button>
-          </div>
-        </div>
-
         {error && <p className="text-sm text-destructive">{error}</p>}
 
-        <Button
-          className="w-full"
-          type="submit"
-          disabled={loading}
-        >
-          {loading ? "Creating account…" : "Create account"}
+        <Button className="w-full" type="submit" disabled={loading}>
+          {loading ? "Sending link…" : "Continue"}
         </Button>
 
         <p className="text-center text-sm text-muted-foreground">

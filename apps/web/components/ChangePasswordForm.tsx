@@ -6,6 +6,7 @@ import Link from "next/link";
 import axios from "axios";
 import { Eye, EyeOff, CircleCheckBig } from "lucide-react";
 import { API_URL } from "@/config";
+import { PASSWORD_HINT, passwordError } from "@/lib/validate";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import AuthCard from "./AuthCard";
@@ -27,8 +28,9 @@ export default function ChangePasswordForm() {
       setError("Please fill in all fields.");
       return;
     }
-    if (newPassword.length < 8) {
-      setError("New password must be at least 8 characters.");
+    const bad = passwordError(newPassword);
+    if (bad) {
+      setError(bad);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -145,6 +147,7 @@ export default function ChangePasswordForm() {
               {showNew ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
           </div>
+          <p className="text-xs text-muted-foreground">{PASSWORD_HINT}</p>
         </div>
 
         <div className="space-y-1.5">

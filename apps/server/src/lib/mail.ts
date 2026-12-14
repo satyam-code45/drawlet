@@ -5,17 +5,17 @@ const sender = () => process.env.MAIL_FROM || process.env.SMTP_FROM || process.e
 export const mailConfigured = () => !!(process.env.BREVO_API_KEY || process.env.SMTP_ADDR) && !!sender();
 
 // brevo goes over https, which works on hosts that block smtp ports (render free)
-async function sendWithBrevo(to: string, subject: string, text: string) {
+async function sendWithBrevo(to: string, subject: string, text: string, html?: string) {
   const res = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: { "api-key": process.env.BREVO_API_KEY!, "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ sender: { name: "Drawlet", email: sender() }, to: [{ email: to }], subject, textContent: text }),
+    body: JSON.stringify({ sender: { name: "Drawlet", email: sender() }, to: [{ email: to }], subject, textContent: text, ...(html && { htmlContent: html }) }),
     signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new Error(`brevo ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }
 
-async function sendWithSmtp(to: string, subject: string, text: string) {
+async function sendWithSmtp(to: string, subject: string, text: string, html?: string) {
   const [host, port] = process.env.SMTP_ADDR!.split(":");
   const transport = nodemailer.createTransport({
     host,
@@ -27,13 +27,14 @@ async function sendWithSmtp(to: string, subject: string, text: string) {
     greetingTimeout: 10_000,
     socketTimeout: 20_000,
   });
-  await transport.sendMail({ from: `Drawlet <${sender()}>`, to, subject, text });
+  await transport.sendMail({ from: `Drawlet <${sender()}>`, to, subject, text, html });
 }
 
 // returns false when no mail service is configured
-export async function sendMail(to: string, subject: string, text: string): Promise<boolean> {
+// html is optional; the plain text always goes too, for clients that block html
+export async function sendMail(to: string, subject: string, text: string, html?: string): Promise<boolean> {
   if (!mailConfigured()) return false;
-  if (process.env.BREVO_API_KEY) await sendWithBrevo(to, subject, text);
-  else await sendWithSmtp(to, subject, text);
+  if (process.env.BREVO_API_KEY) await sendWithBrevo(to, subject, text, html);
+  else await sendWithSmtp(to, subject, text, html);
   return true;
 }

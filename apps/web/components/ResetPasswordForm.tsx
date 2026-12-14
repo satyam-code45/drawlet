@@ -6,11 +6,15 @@ import Link from "next/link";
 import axios from "axios";
 import { Eye, EyeOff, CircleCheckBig } from "lucide-react";
 import { API_URL } from "@/config";
+import { PASSWORD_HINT, passwordError } from "@/lib/validate";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import AuthCard from "./AuthCard";
 
-export default function ResetPasswordForm() {
+// "reset" spends a forgot-password link; "signup" spends a sign-up link and creates the account
+export default function ResetPasswordForm({ mode = "reset" }: { mode?: "reset" | "signup" }) {
+  const signup = mode === "signup";
+  const again = signup ? "/sign-up" : "/forgot-password";
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
@@ -27,8 +31,8 @@ export default function ResetPasswordForm() {
       setError("Please fill in all fields.");
       return;
     }
-    if (newPassword.length < 8) {
-      setError("Password must be at least 8 characters.");
+    if (passwordError(newPassword)) {
+      setError(passwordError(newPassword));
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -38,6 +42,14 @@ export default function ResetPasswordForm() {
     setError("");
     setLoading(true);
     try {
+      if (signup) {
+        const res = await axios.post(`${API_URL}/auth/complete-sign-up`, { token, password: newPassword });
+        localStorage.setItem("token", res.data.token);
+        localStorage.setItem("userName", res.data.name ?? "");
+        localStorage.setItem("userId", res.data.userId ?? "");
+        router.push("/dashboard");
+        return;
+      }
       await axios.post(`${API_URL}/auth/reset-password`, { token, newPassword });
       setSuccess(true);
     } catch (err: unknown) {
@@ -77,8 +89,8 @@ export default function ResetPasswordForm() {
 
   return (
     <AuthCard
-      title="Reset your password"
-      subtitle="Choose a new password for your account."
+      title={signup ? "Choose your password" : "Reset your password"}
+      subtitle={signup ? "Your email is confirmed. Pick a password to finish." : "Choose a new password for your account."}
     >
       <form
         noValidate
@@ -90,15 +102,15 @@ export default function ResetPasswordForm() {
       >
         {!token && (
           <p className="text-sm text-muted-foreground" role="alert">
-            This page needs the link from your reset email.{" "}
-            <Link href="/forgot-password" className="font-medium text-foreground underline underline-offset-4">
+            This page needs the link from your {signup ? "sign-up" : "reset"} email.{" "}
+            <Link href={again} className="font-medium text-foreground underline underline-offset-4">
               Send a new one
             </Link>
           </p>
         )}
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">New password</label>
+          <label className="text-sm font-medium">{signup ? "Password" : "New password"}</label>
           <div className="relative">
             <Input
               type={showNew ? "text" : "password"}
@@ -116,10 +128,11 @@ export default function ResetPasswordForm() {
               {showNew ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
           </div>
+          <p className="text-xs text-muted-foreground">{PASSWORD_HINT}</p>
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Confirm new password</label>
+          <label className="text-sm font-medium">{signup ? "Confirm password" : "Confirm new password"}</label>
           <div className="relative">
             <Input
               type={showConfirm ? "text" : "password"}
@@ -146,13 +159,13 @@ export default function ResetPasswordForm() {
           type="submit"
           disabled={loading}
         >
-          {loading ? "Resetting…" : "Set new password"}
+          {loading ? "Saving…" : signup ? "Create account" : "Set new password"}
         </Button>
 
         <p className="text-center text-sm text-muted-foreground">
           Link expired?{" "}
           <Link
-            href="/forgot-password"
+            href={again}
             className="font-medium text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:decoration-foreground"
           >
             Send a new one

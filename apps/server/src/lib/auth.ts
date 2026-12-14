@@ -58,3 +58,18 @@ export function readResetToken(token: string): { email: string; fresh: (hash: st
     return null;
   }
 }
+
+// a sign-up link proves the address is real; the account is created only when it's opened
+export function signSignupToken(email: string, name: string): string {
+  return jwt.sign({ email, name, purpose: "signup" }, JWT_SECRET, { expiresIn: "1h" });
+}
+
+export function readSignupToken(token: string): { email: string; name: string } | null {
+  try {
+    const d = jwt.verify(token, JWT_SECRET) as jwt.JwtPayload;
+    if (d.purpose !== "signup" || typeof d.email !== "string" || typeof d.name !== "string") return null;
+    return { email: d.email, name: d.name };
+  } catch {
+    return null;
+  }
+}
